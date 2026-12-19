@@ -161,16 +161,29 @@ export function paginate({ header, blocks, footer }) {
     pages.push(p);
     return p.querySelector('.pbody');
   };
+  const over = (b) => b.scrollHeight > b.clientHeight + 1;
   let body = newPage(true);
   for (const html of blocks) {
-    const wrap = document.createElement('div');
+    let wrap = document.createElement('div');
     wrap.className = 'blk';
     wrap.innerHTML = html;
     body.appendChild(wrap);
-    if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
-      body.removeChild(wrap);
-      body = newPage(false);
-      body.appendChild(wrap);
+    // bảng dự toán dài: cắt theo dòng để lấp chỗ trống cuối trang, phần còn lại sang trang sau (lặp lại dòng tiêu đề)
+    while (over(body)) {
+      const rest = splitTable(body, wrap, over);
+      if (rest) {
+        body = newPage(false);
+        body.appendChild(rest);
+        wrap = rest;
+        continue;
+      }
+      if (body.children.length > 1) {
+        body.removeChild(wrap);
+        body = newPage(false);
+        body.appendChild(wrap);
+        if (over(body) && wrap.querySelector('table.cmp')) continue;
+      }
+      break;
     }
   }
   const total = pages.length;
@@ -180,6 +193,47 @@ export function paginate({ header, blocks, footer }) {
   });
   host.remove();
   return out;
+}
+
+// Cắt bớt dòng cuối của bảng cho vừa trang; trả về khối chứa phần còn lại, hoặc null nếu không cắt được
+function splitTable(body, wrap, over) {
+  const table = wrap.querySelector('table.cmp');
+  if (!table) return null;
+  const tbody = table.tBodies[0];
+  const rows = [...tbody.rows];
+  const head = rows[0];
+  const cond = wrap.querySelector('.cond');
+  if (cond) cond.remove();
+  const moved = [];
+  const minRows = 4; // giữ ít nhất vài dòng dữ liệu trên trang hiện tại
+  while (over(body) && tbody.rows.length - 1 > minRows) {
+    const r = tbody.rows[tbody.rows.length - 1];
+    moved.unshift(r);
+    r.remove();
+  }
+  // không để dòng tiêu đề nhóm (A, B, C, D) nằm cuối trang
+  while (tbody.rows.length - 1 > minRows && tbody.rows[tbody.rows.length - 1].classList.contains('g')) {
+    const r = tbody.rows[tbody.rows.length - 1];
+    moved.unshift(r);
+    r.remove();
+  }
+  if (over(body) || !moved.length) {
+    for (const r of moved) tbody.appendChild(r);
+    if (cond) wrap.appendChild(cond);
+    return null;
+  }
+  const rest = document.createElement('div');
+  rest.className = 'blk';
+  const t2 = table.cloneNode(false);
+  const cg = table.querySelector('colgroup');
+  if (cg) t2.appendChild(cg.cloneNode(true));
+  const tb2 = document.createElement('tbody');
+  tb2.appendChild(head.cloneNode(true));
+  for (const r of moved) tb2.appendChild(r);
+  t2.appendChild(tb2);
+  rest.appendChild(t2);
+  if (cond) rest.appendChild(cond);
+  return rest;
 }
 
 // Chụp từng trang thành ảnh JPEG rồi ghép PDF

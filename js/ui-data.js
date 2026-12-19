@@ -330,7 +330,7 @@ function renderContent() {
   let h = `<div class="card"><div class="label">${ic('list')}Nội dung trên báo giá trình sếp</div>
     ${CONTENT_PARTS.map(([k, n, isList]) => `<div class="item" data-act="contentEdit" data-k="${k}"><div class="name">${n}<small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sum(k, isList)}</small></div><span class="iconbtn">${ic('edit')}</span></div>`).join('')}
     <div class="item" data-act="contactEdit"><div class="name">Người liên hệ<small>${esc(c.contact.name)} · ${esc(c.contact.phone)}</small></div><span class="iconbtn">${ic('edit')}</span></div>
-    </div><div class="note" style="margin:0 2px">Dùng chung cho mọi dòng xe. Thông tin công ty, địa chỉ, logo sửa ở mục Đại lý.</div>`;
+    </div><div class="note" style="margin:0 2px">Dùng chung cho mọi dòng xe. Thông tin công ty, địa chỉ, logo sửa ngay bên dưới.</div>`;
   return h;
 }
 
@@ -393,13 +393,12 @@ function editContact() {
 }
 
 function render() {
-  const sub = store.ui.dataSub || 'prices';
-  let h = `<div class="subtabs">${[['prices', 'Giá xe'], ['fees', 'Tỉnh, phí'], ['specs', 'Ảnh, thông số'], ['content', 'Nội dung BG'], ['dealer', 'Đại lý'], ['backup', 'Sao lưu']].map(([k, n]) => `<button data-act="sub" data-k="${k}" class="${sub === k ? 'on' : ''}">${n}${k === 'backup' && store.backupDue() ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
+  const sub = store.ui.dataSub === 'dealer' ? 'content' : store.ui.dataSub || 'prices';
+  let h = `<div class="subtabs">${[['prices', 'Giá xe'], ['fees', 'Tỉnh, phí'], ['specs', 'Ảnh, thông số'], ['content', 'Nội dung, đại lý'], ['backup', 'Sao lưu']].map(([k, n]) => `<button data-act="sub" data-k="${k}" class="${sub === k ? 'on' : ''}">${n}${k === 'backup' && store.backupDue() ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
   if (sub === 'prices') h += renderPrices();
   else if (sub === 'fees') h += renderFees();
   else if (sub === 'specs') h += renderSpecs();
-  else if (sub === 'content') h += renderContent();
-  else if (sub === 'dealer') h += renderDealers();
+  else if (sub === 'content' || sub === 'dealer') h += renderContent() + `<div class="sub2" style="margin:14px 2px 6px">THÔNG TIN ĐẠI LÝ (in trên ảnh báo giá và PDF)</div>` + renderDealers();
   else h += renderBackup();
   return h;
 }

@@ -501,19 +501,65 @@ function showPdfPreview() {
   const pages = paginate(bossBlocks(db(), cars, bossOpts(num.text)));
   let blob = null;
   let blobPromise = null;
+  let fit = 0.5; // tỷ lệ vừa khung
+  let zoom = 1; // phóng to so với vừa khung
+  const applyZoom = (host) => {
+    const sc = fit * zoom;
+    host.querySelectorAll('.pdf-preview .pg').forEach((pg) => {
+      pg.querySelector('.pdfpage').style.transform = `scale(${sc})`;
+      pg.style.width = PAGE_W * sc + 'px';
+      pg.style.height = 1123 * sc + 'px';
+    });
+    host.querySelector('.pdf-preview').classList.toggle('zoomed', zoom > 1.01);
+    const t = host.querySelector('#zoomTxt');
+    if (t) t.textContent = zoom > 1.01 ? `${Math.round(sc * 100)}%` : 'Vừa màn hình';
+  };
+  const setZoom = (host, z) => {
+    const sb = host.querySelector('.sb');
+    const old = zoom;
+    zoom = Math.max(1, Math.min(4, z));
+    // giữ điểm giữa màn hình khi phóng
+    const cx = (sb.scrollLeft + sb.clientWidth / 2) / old;
+    const cy = (sb.scrollTop + sb.clientHeight / 2) / old;
+    applyZoom(host);
+    sb.scrollLeft = cx * zoom - sb.clientWidth / 2;
+    sb.scrollTop = cy * zoom - sb.clientHeight / 2;
+  };
   const fname = `${num.text} Bao gia ${(q().company || DEFAULT_COMPANY).replace(/[\\/:*?"<>|]/g, '')}.pdf`;
   app.openSheet({
     title: `Báo giá trình sếp · ${pages.length} trang`,
-    render: () => `<div class="pdf-preview">${pages.map((p) => `<div class="pg">${p}</div>`).join('')}</div>`,
+    render: () => `<div class="zoombar"><button class="iconbtn blue" data-act="zoom" data-d="-1" aria-label="Thu nhỏ">−</button><span id="zoomTxt">Vừa màn hình</span><button class="iconbtn blue" data-act="zoom" data-d="1" aria-label="Phóng to">+</button><small>Chụm 2 ngón hoặc chạm đúp vào trang để phóng to</small></div><div class="pdf-preview">${pages.map((p) => `<div class="pg">${p}</div>`).join('')}</div>`,
     after(host) {
       const wrap = host.querySelector('.pdf-preview');
-      const s = Math.min(1, (wrap.clientWidth - 4) / PAGE_W);
-      host.querySelectorAll('.pdf-preview .pg').forEach((pg) => {
-        const page = pg.querySelector('.pdfpage');
-        page.style.transform = `scale(${s})`;
-        pg.style.width = PAGE_W * s + 'px';
-        pg.style.height = 1123 * s + 'px';
-      });
+      const sb = host.querySelector('.sb');
+      fit = Math.min(1, (sb.clientWidth - 28) / PAGE_W);
+      applyZoom(host);
+      // chụm 2 ngón để phóng to, thu nhỏ; chạm đúp để chuyển nhanh
+      let start = null;
+      let lastTap = 0;
+      wrap.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          const [a, b] = e.touches;
+          start = { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), zoom };
+          e.preventDefault();
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - lastTap < 300) {
+            setZoom(host, zoom > 1.05 ? 1 : 2.5);
+            e.preventDefault();
+          }
+          lastTap = now;
+        }
+      }, { passive: false });
+      wrap.addEventListener('touchmove', (e) => {
+        if (start && e.touches.length === 2) {
+          const [a, b] = e.touches;
+          const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+          setZoom(host, start.zoom * (dist / start.dist));
+          e.preventDefault();
+        }
+      }, { passive: false });
+      wrap.addEventListener('touchend', () => (start = null));
       if (!blobPromise) {
         // dựng sẵn file PDF để khi bấm gửi, iPhone mở bảng chia sẻ ngay
         const els = [...host.querySelectorAll('.pdf-preview .pdfpage')];
@@ -522,7 +568,13 @@ function showPdfPreview() {
       }
     },
     footer: () => `<button class="btn ghost" data-act="save-pdf">${ic('download')}Lưu PDF</button><button class="btn" data-act="share-pdf">${ic('share')}Gửi Zalo</button>`,
-    async onAct(act) {
+    async onAct(act, el) {
+      if (act === 'zoom') {
+        const steps = [1, 1.5, 2, 2.5, 3, 4];
+        const d = Number(el.dataset.d);
+        const next = d > 0 ? steps.find((x) => x > zoom + 0.01) || 4 : [...steps].reverse().find((x) => x < zoom - 0.01) || 1;
+        return setZoom(document.getElementById('sheet'), next);
+      }
       if (act !== 'share-pdf' && act !== 'save-pdf') return;
       const btns = document.querySelectorAll('#sheet .sf .btn');
       btns.forEach((b) => (b.disabled = true));
