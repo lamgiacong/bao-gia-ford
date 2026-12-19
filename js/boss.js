@@ -1,0 +1,209 @@
+// Báo giá trình sếp: mẫu A4 dọc, nhiều xe, song ngữ, xuất PDF.
+import { fm, esc, dmy, addDays, fnum } from './util.js';
+import { tr, trItem, trText } from './i18n.js';
+import { versionLabel, lineOf } from './calc.js';
+import { jpegPagesToPdf } from './pdf.js';
+
+export const PAGE_W = 794; // A4 ở 96 dpi
+export const PAGE_H = 1123;
+
+const lbl = (t, cls = 'tr') => `${esc(t.vi)}${t.sub ? `<span class="${cls}">${esc(t.sub)}</span>` : ''}`;
+const lblI = (t) => `${esc(t.vi)}${t.sub ? ` <span class="tri">${esc(t.sub)}</span>` : ''}`;
+const inline = (t) => `${esc(t.vi)}${t.sub ? ' / ' + esc(t.sub) : ''}`;
+
+function lineTitle(db, cars) {
+  const names = [];
+  for (const c of cars) {
+    const l = lineOf(db, c.r.version);
+    if (l && !names.includes(l.name)) names.push(l.name);
+  }
+  return 'Ford ' + names.join(', ');
+}
+
+function carName(db, r) {
+  return `${versionLabel(db, r.version)}${r.premiumColor ? ' · ' + r.color.name : ''}`;
+}
+
+/**
+ * cars: [{ r, q }] r = kết quả computeQuote, q = đầu vào đã lọc quà/dịch vụ
+ * opts: { lang, dealer, number, dateISO, showValid, validDays, company, content, imageOf }
+ * Trả về { header, blocks: [html], footer(n, t) }
+ */
+export function bossBlocks(db, cars, opts) {
+  const L = opts.lang || 'vi';
+  const d = opts.dealer;
+  const c = opts.content;
+  const first = cars[0];
+  const line = lineTitle(db, cars);
+  const validDate = dmy(addDays(opts.dateISO, Number(opts.validDays) || 0));
+  const t = (k, v) => tr(k, L, v);
+
+  // ---- đầu trang 1 ----
+  const header = `<div class="hd"><img src="${esc(d.logo)}" alt=""><div class="co"><b>${esc(d.legalName)}</b>${d.branch ? `<b>${esc(d.branch)}</b>` : ''}${esc(d.address)}<br>${esc(d.website)} · Hotline ${esc(d.hotline)}</div></div>
+    <div class="top"><h1>${esc(t('pdfTitle').vi)}${t('pdfTitle').sub ? `<span class="tr">${esc(t('pdfTitle').sub)}</span>` : ''}<small>${esc(line)}</small></h1>
+      <table class="meta"><tr><td>${inline(t('quoteNo'))}</td><td>${esc(opts.number)}</td></tr>
+      <tr><td>${inline(t('date'))}</td><td>${esc(d.place)}, ${dmy(opts.dateISO)}</td></tr>
+      ${opts.showValid ? `<tr><td>${inline(t('validTo'))}</td><td>${validDate}</td></tr>` : ''}</table></div>
+    <div class="to"><span>${inline(t('dear'))}:</span> <b>${esc(opts.company || 'QUÝ KHÁCH HÀNG')}</b></div>
+    <div class="intro">${lbl(trText(c.intro, L, { dealer: d.introName || d.legalName, line }))}</div>`;
+
+  const h2 = (n, key) => `<h2><span class="n">${n}</span><span class="tt">${lbl(t(key))}</span></h2>`;
+
+  // ---- 1. thông tin xe ----
+  const cardHtml = (car) => {
+    const r = car.r;
+    const img = opts.imageOf(r.version);
+    const specs = (r.version.specs || []).filter((s) => s && s.vi);
+    return `<div class="car ${img ? '' : 'noimg'}">${img ? `<img src="${esc(img)}" alt="">` : ''}
+      <div class="sp"><b>${esc(carName(db, r))}</b>${specs.length ? `<ul>${specs.map((s) => `<li>${lblI(trText(s, L))}</li>`).join('')}</ul>` : ''}</div>
+      <div class="prc"><div><span>${inline(t('listShort'))}</span><s>${fm(r.list)}</s></div>
+        ${r.discount ? `<div class="off"><span>${inline(t('offer'))}</span><span>-${fm(r.discount)}</span></div>` : ''}
+        <span class="sale"><small>${inline(t('salePrice'))}</small><b>${fm(r.carPrice)}</b></span></div></div>`;
+  };
+  const blocks = [];
+  cars.forEach((car, i) => blocks.push((i === 0 ? h2(1, 's1') : '') + cardHtml(car)));
+
+  // ---- 2. dự toán lăn bánh ----
+  const cols = cars.map((x) => x.r);
+  const cell = (v) => `<td>${v}</td>`;
+  const free = `<td class="gift">${esc(t('free').vi)}${t('free').sub ? ` <span class="tri">${esc(t('free').sub)}</span>` : ''}</td>`;
+  const dash = '<td class="na">-</td>';
+  const letters = ['A', 'B', 'C', 'D'];
+  let li = 0;
+  const used = [];
+  const group = (key, cells) => {
+    const letter = letters[li++];
+    used.push(letter);
+    return `<tr class="g"><td>${letter}. ${lblI(t(key))}</td>${cells}</tr>`;
+  };
+  const row = (i, label, cells) => `<tr><td>${i}. ${lblI(label)}</td>${cells}</tr>`;
+
+  let tb = `<colgroup><col class="c0">${cols.map(() => '<col>').join('')}</colgroup><tr><th>${lbl(t('item'))}</th>${cols.map((r) => `<th>${esc(carName(db, r))}</th>`).join('')}</tr>`;
+  tb += group('secA', cols.map((r) => cell(fm(r.A))).join(''));
+  tb += row(1, t('list'), cols.map((r) => cell(fm(r.list))).join(''));
+  tb += row(2, t('discount'), cols.map((r) => cell(r.discount ? '-' + fm(r.discount) : '0')).join(''));
+  tb += group('secB', cols.map((r) => cell(fm(r.B))).join(''));
+  const yRoad = fnum(first.r.roadYears);
+  const B = [
+    [t('tax'), (r) => cell(fm(r.tax))],
+    [t('inspection'), (r) => cell(fm(r.inspection))],
+    [t('road', { n: yRoad }), (r) => cell(fm(r.road))],
+    [t('plate'), (r) => cell(fm(r.plate))],
+    [t('tnds', { n: first.r.tndsYears }), (r) => cell(fm(r.tnds))],
+  ];
+  if (cols.some((r) => r.bodyShow)) B.push([t('body', { n: first.r.bodyYears }), (r) => (!r.bodyShow ? dash : r.bodyGift ? free : cell(fm(r.bodyFee)))]);
+  B.forEach(([label, fn], i) => (tb += row(i + 1, label, cols.map(fn).join(''))));
+
+  // quà: gộp theo tên, mỗi xe một cột
+  const giftNames = [];
+  for (const r of cols) for (const g of r.gifts) if (!giftNames.some((x) => x.name === g.name)) giftNames.push(g);
+  if (giftNames.length) {
+    tb += group('secC', cols.map((r) => (r.gifts.length ? (r.C ? cell(fm(r.C)) : free) : dash)).join(''));
+    giftNames.forEach((g, i) => {
+      tb += row(i + 1, trItem(g, L), cols.map((r) => {
+        const mine = r.gifts.find((x) => x.name === g.name);
+        return !mine ? dash : mine.price ? cell(fm(mine.price)) : free;
+      }).join(''));
+    });
+  }
+  const svcNames = [];
+  for (const r of cols) for (const s of r.services) if (!svcNames.some((x) => x.name === s.name)) svcNames.push(s);
+  if (svcNames.length) {
+    tb += group('secD', cols.map((r) => cell(fm(r.D))).join(''));
+    svcNames.forEach((s, i) => {
+      tb += row(i + 1, trItem(s, L), cols.map((r) => {
+        const mine = r.services.find((x) => x.name === s.name);
+        return !mine ? dash : cell(mine.price ? fm(mine.price) : '-');
+      }).join(''));
+    });
+  }
+  const tot = t('total');
+  tb += `<tr class="tot"><td>${esc(tot.vi)} (${used.join(' + ')})${tot.sub ? `<span class="tr">${esc(tot.sub)}</span>` : ''}</td>${cols.map((r) => cell(fm(r.total))).join('')}</tr>`;
+
+  const q0 = first.q;
+  const prov = first.r.province;
+  const provSub = (prov.tr && prov.tr[L]) || prov.name;
+  const cond = [inline(t(q0.owner === 'company' ? 'company' : 'personal')), `${esc(tr('regAt', 'vi', { p: prov.name }).vi)}${L !== 'vi' ? ' / ' + esc(tr('regAt', L, { p: provSub }).sub) : ''}`];
+  if (cols.some((r) => r.version.type === 'van')) cond.push(inline(t(q0.biz ? 'biz' : 'nonBiz')));
+  blocks.push(`${h2(2, 's2')}<table class="cmp">${tb}</table><div class="cond">${cond.join(' · ')}. ${inline(t('estNote'))}</div>`);
+
+  // ---- 3. điều khoản ----
+  const list = (items) => `<ul>${items.map((x) => `<li>${lbl(x)}</li>`).join('')}</ul>`;
+  const notes = (c.notes || []).map((x) => trText(x, L)).filter((x) => x.vi);
+  if (opts.showValid) notes.push(t('validLine', { d: validDate }));
+  const warranty = (c.warranty || []).map((x) => trText(x, L)).filter((x) => x.vi);
+  const perks = (c.perks || []).map((x) => trText(x, L)).filter((x) => x.vi);
+  const box = (key, items) => (items.length ? `<div class="bx"><h3>${lbl(t(key))}</h3>${list(items)}</div>` : '');
+  blocks.push(`${h2(3, 's3')}<div class="cols"><div>${box('notes', notes)}</div><div>${box('warranty', warranty)}${box('perks', perks)}</div></div>`);
+
+  // ---- liên hệ, ký ----
+  const ct = c.contact || {};
+  const title = trText(ct.title, L);
+  blocks.push(`<div class="sign"><div class="ct"><b>${inline(t('contact'))}</b><br>${esc(ct.name || '')}${title.vi ? ` – ${inline(title)}` : ''}<br>${inline(t('phone'))}: ${esc(ct.phone || '')}<br>Email: ${esc(ct.email || '')}<br>Website: ${esc(ct.websites || '')}</div>
+    <div class="sg"><b>${esc(t('rep').vi)}</b>${t('rep').sub ? `<span class="tr">${esc(t('rep').sub)}</span>` : ''}<i>${inline(t('signHint'))}</i><div class="ln">&nbsp;</div></div></div>`);
+
+  const footer = (n, total) => `<div class="ft"><span><b>${esc(d.label)}</b> · ${esc(d.address)} · ${esc(d.hotline)}</span><span>${esc(t('page', { n, t: total }).vi)}${L !== 'vi' ? ' / ' + esc(t('page', { n, t: total }).sub) : ''}</span></div>`;
+  return { header, blocks, footer };
+}
+
+// Xếp các khối vào từng trang A4, khối không vừa trang hiện tại thì sang trang mới
+export function paginate({ header, blocks, footer }) {
+  const host = document.createElement('div');
+  host.className = 'pdf-host';
+  host.style.cssText = `position:fixed;left:-20000px;top:0;width:${PAGE_W}px;`;
+  document.body.appendChild(host);
+  const pages = [];
+  const newPage = (withHeader) => {
+    const p = document.createElement('div');
+    p.className = 'pdfpage' + (withHeader ? '' : ' cont');
+    p.innerHTML = `<div class="pbody">${withHeader ? header : ''}</div>`;
+    host.appendChild(p);
+    pages.push(p);
+    return p.querySelector('.pbody');
+  };
+  let body = newPage(true);
+  for (const html of blocks) {
+    const wrap = document.createElement('div');
+    wrap.className = 'blk';
+    wrap.innerHTML = html;
+    body.appendChild(wrap);
+    if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
+      body.removeChild(wrap);
+      body = newPage(false);
+      body.appendChild(wrap);
+    }
+  }
+  const total = pages.length;
+  const out = pages.map((p, i) => {
+    p.insertAdjacentHTML('beforeend', footer(i + 1, total));
+    return p.outerHTML;
+  });
+  host.remove();
+  return out;
+}
+
+// Chụp từng trang thành ảnh JPEG rồi ghép PDF
+export async function pagesToPdf(pageEls, scale = 2.5) {
+  if (!window.html2canvas) throw new Error('Thiếu thư viện tạo ảnh');
+  const host = document.createElement('div');
+  host.className = 'pdf-host';
+  host.style.cssText = `position:fixed;left:-20000px;top:0;width:${PAGE_W}px;`;
+  document.body.appendChild(host);
+  try {
+    const out = [];
+    for (const el of pageEls) {
+      const clone = el.cloneNode(true);
+      clone.style.transform = 'none'; // bỏ thu nhỏ của khung xem trước
+      host.innerHTML = '';
+      host.appendChild(clone);
+      await Promise.all([...clone.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+      const canvas = await window.html2canvas(clone, { scale, backgroundColor: '#ffffff', useCORS: true, logging: false, width: PAGE_W, height: PAGE_H });
+      const blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Không tạo được trang PDF'))), 'image/jpeg', 0.92));
+      out.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height });
+      canvas.width = canvas.height = 0; // giải phóng bộ nhớ trên iPhone
+    }
+    return jpegPagesToPdf(out);
+  } finally {
+    host.remove();
+  }
+}

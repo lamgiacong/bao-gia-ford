@@ -51,6 +51,28 @@ export const T = {
   firstPay: ['Trả tháng đầu tiên', 'First month payment', '首月还款', '첫 달 상환액'],
   afterPay: ['Trả tháng thứ {n}', 'Payment in month {n}', '第{n}个月还款', '{n}개월차 상환액'],
   loanNote: ['Trả góp tính theo dư nợ giảm dần, lãi suất tham khảo theo ngân hàng tại thời điểm vay.', 'Reducing-balance method; rates are for reference and subject to the bank at the time of the loan.', '按递减余额计算，利率仅供参考，以贷款时银行政策为准。', '원금균등 상환 기준이며, 금리는 대출 시점 은행 정책에 따릅니다.'],
+  // Báo giá trình sếp (PDF)
+  pdfTitle: ['BÁO GIÁ XE', 'VEHICLE QUOTATION', '车辆报价单', '차량 견적서'],
+  quoteNo: ['Số báo giá', 'Quotation No.', '报价编号', '견적 번호'],
+  validTo: ['Hiệu lực đến', 'Valid until', '有效期至', '유효기간'],
+  dear: ['Kính gửi', 'To', '致', '수신'],
+  s1: ['THÔNG TIN XE VÀ GIÁ BÁN', 'VEHICLE INFORMATION & PRICE', '车辆信息及售价', '차량 정보 및 판매가'],
+  listShort: ['Niêm yết', 'List price', '牌价', '정가'],
+  offer: ['Ưu đãi', 'Discount', '优惠', '할인'],
+  salePrice: ['Giá bán (đã VAT)', 'Selling price (VAT incl.)', '售价（含增值税）', '판매가 (VAT 포함)'],
+  s2: ['DỰ TOÁN CHI PHÍ LĂN BÁNH', 'ESTIMATED ON-ROAD COST', '落地费用预算', '출고 비용 예상'],
+  item: ['Hạng mục', 'Item', '项目', '항목'],
+  estNote: ['Chi phí đăng ký, đăng kiểm mang tính dự toán theo quy định hiện hành.', 'Registration and inspection costs are estimates based on current regulations.', '登记及检测费用按现行规定估算。', '등록·검사 비용은 현행 규정에 따른 예상 금액입니다.'],
+  s3: ['ĐIỀU KHOẢN VÀ ƯU ĐÃI', 'TERMS & OFFERS', '条款及优惠', '조건 및 혜택'],
+  notes: ['Ghi chú', 'Notes', '备注', '비고'],
+  warranty: ['Chính sách bảo hành', 'Warranty', '保修政策', '보증 정책'],
+  perks: ['Ưu đãi đặc biệt', 'Special offers', '特别优惠', '특별 혜택'],
+  contact: ['Liên hệ tư vấn', 'Contact', '联系方式', '상담 문의'],
+  phone: ['Điện thoại', 'Phone', '电话', '전화'],
+  rep: ['ĐẠI DIỆN ĐẠI LÝ', 'DEALER REPRESENTATIVE', '经销商代表', '딜러 대표'],
+  signHint: ['(Ký, ghi rõ họ tên)', '(Signature & full name)', '（签名及全名）', '(서명 및 성명)'],
+  page: ['Trang {n}/{t}', 'Page {n}/{t}', '第{n}/{t}页', '{n}/{t} 페이지'],
+  validLine: ['Báo giá có hiệu lực đến hết ngày {d}.', 'This quotation is valid until {d}.', '本报价有效期至{d}。', '본 견적은 {d}까지 유효합니다.'],
 };
 
 const IDX = { vi: 0, en: 1, zh: 2, ko: 3 };
@@ -67,4 +89,12 @@ export function tr(key, lang, vars = {}) {
 export function trItem(item, lang) {
   if (!lang || lang === 'vi') return { vi: item.name, sub: '' };
   return { vi: item.name, sub: (item.tr && item.tr[lang]) || '' };
+}
+
+// Nội dung anh nhập dạng { vi, en, zh, ko }: bản dịch trống thì không in dòng phụ
+export function trText(obj, lang, vars = {}) {
+  const fill = (x) => String(x || '').replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  if (!obj) return { vi: '', sub: '' };
+  if (typeof obj === 'string') return { vi: fill(obj), sub: '' };
+  return { vi: fill(obj.vi), sub: lang && lang !== 'vi' ? fill(obj[lang]) : '' };
 }

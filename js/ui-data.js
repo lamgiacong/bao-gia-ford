@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { ic, fm, ftr, esc, parseMoney, pct, parsePct, uid, toast, todayISO } from './util.js';
 import { taxBase, defaultBodyRate } from './calc.js';
+import { seedContent } from './data.js';
 
 let app;
 const db = () => store.db;
@@ -208,11 +209,196 @@ export async function exportBackup() {
   app.render();
 }
 
+
+// ---------- Ảnh, thông số (dùng cho báo giá trình sếp) ----------
+const LANG_F = [['vi', 'Tiếng Việt'], ['en', 'Tiếng Anh'], ['zh', 'Tiếng Trung'], ['ko', 'Tiếng Hàn']];
+
+function renderSpecs() {
+  const d = db();
+  let h = `<div class="note" style="margin:0 2px 8px">Ảnh và thông số in trên báo giá trình sếp (PDF). Chạm vào xe để đổi ảnh, sửa thông số.</div>`;
+  for (const l of d.lines) {
+    const vs = d.versions.filter((v) => v.lineId === l.id);
+    if (!vs.length) continue;
+    h += `<div class="card"><div class="label">${ic('car')}${esc(l.name)}</div>`;
+    for (const v of vs) {
+      const img = store.imageOf(v);
+      const n = (v.specs || []).filter((x) => x.vi).length;
+      h += `<div class="ver" data-act="specEdit" data-id="${v.id}">${img ? `<img src="${esc(img)}" alt="" style="width:74px;height:44px;object-fit:contain;border:1px solid #e3e6ec;border-radius:6px;background:#fff;flex:none">` : `<div style="width:74px;height:44px;border:1px dashed #c3c8d2;border-radius:6px;font-size:10.5px;color:#8a919e;display:flex;align-items:center;justify-content:center;text-align:center;flex:none">Chưa có ảnh</div>`}
+        <div class="body"><div class="t">${esc(v.name)}</div><div class="c" style="${n ? '' : 'color:#c0392b'}">${n ? `${n} dòng thông số` : 'Chưa có thông số'}</div></div><span class="iconbtn">${ic('edit')}</span></div>`;
+    }
+    h += `</div>`;
+  }
+  return h;
+}
+
+// Thu nhỏ ảnh anh chọn về rộng tối đa 900px, nền trắng, JPEG cho nhẹ
+function resizeImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const w = Math.min(900, img.naturalWidth);
+      const h = Math.round((img.naturalHeight * w) / img.naturalWidth);
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => rej(new Error('Không đọc được ảnh'));
+    img.src = url;
+  });
+}
+
+function editSpecs(id) {
+  const d = db();
+  const v = d.versions.find((x) => x.id === id);
+  const line = d.lines.find((l) => l.id === v.lineId);
+  const specs = JSON.parse(JSON.stringify(v.specs || []));
+  const text = (lang) => specs.map((x) => x[lang] || '').join('\n').replace(/\n+$/, '');
+  app.openSheet({
+    title: `${line ? line.name : ''} ${v.name}`,
+    render: () => {
+      const img = store.imageOf(v);
+      return `<div class="card"><div class="label">${ic('car')}Ảnh xe</div>
+        ${img ? `<img src="${esc(img)}" alt="" style="width:100%;max-height:180px;object-fit:contain;background:#fff;border:1px solid #e3e6ec;border-radius:8px">` : '<div class="note">Chưa có ảnh.</div>'}
+        <div class="btns"><label class="btn ghost">${ic('upload')}${img ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" accept="image/*" data-f="img" hidden></label>${store.images()[v.id] ? `<button class="btn red" data-act="imgDel">${ic('trash')}Xoá ảnh</button>` : ''}</div>
+        <div class="note">Nên dùng ảnh xe nền trắng, chụp ngang.</div></div>
+        <div class="card"><div class="label">${ic('list')}Thông số (mỗi dòng một thông số)</div>
+        ${LANG_F.map(([k, n]) => `<label class="field"><span>${n}${k === 'vi' ? '' : ' (để trống thì chỉ in tiếng Việt)'}</span><textarea data-lang="${k}" rows="${k === 'vi' ? 8 : 4}" placeholder="${k === 'vi' ? 'Số chỗ: 5 chỗ\nĐộng cơ: ...' : 'Dòng tương ứng với bản tiếng Việt'}">${esc(text(k))}</textarea></label>`).join('')}
+        </div>`;
+    },
+    after(host) {
+      const f = host.querySelector('[data-f=img]');
+      f.onchange = async () => {
+        if (!f.files[0]) return;
+        readSpecs(host);
+        try {
+          const data = await resizeImage(f.files[0]);
+          if (store.setImage(v.id, data)) toast('Đã lưu ảnh');
+          app.renderSheet();
+          app.render();
+        } catch (e) {
+          toast(e.message);
+        }
+      };
+    },
+    footer: () => `<button class="btn" data-act="ok">${ic('save')}Lưu thông số</button>`,
+    onAct(act) {
+      const host = document.getElementById('sheet');
+      readSpecs(host);
+      if (act === 'imgDel') {
+        if (!confirm('Xoá ảnh đã tải lên?')) return;
+        store.setImage(v.id, null);
+        app.renderSheet();
+        return app.render();
+      }
+      if (act === 'ok') {
+        v.specs = specs.filter((x) => (x.vi || '').trim());
+        store.save();
+        app.closeSheet();
+        app.render();
+        toast('Đã lưu');
+      }
+    },
+  });
+  function readSpecs(host) {
+    const by = {};
+    for (const ta of host.querySelectorAll('textarea[data-lang]')) by[ta.dataset.lang] = ta.value.split('\n').map((x) => x.trim());
+    const n = by.vi ? by.vi.length : 0;
+    specs.length = 0;
+    for (let i = 0; i < n; i++) specs.push({ vi: by.vi[i] || '', en: (by.en || [])[i] || '', zh: (by.zh || [])[i] || '', ko: (by.ko || [])[i] || '' });
+  }
+}
+
+// ---------- Nội dung báo giá trình sếp ----------
+const CONTENT_PARTS = [
+  ['intro', 'Lời mở đầu', false, '{dealer} = tên công ty đứng tên, {line} = tên dòng xe (app tự điền).'],
+  ['notes', 'Ghi chú', true, 'Dòng "Báo giá có hiệu lực đến hết ngày..." được app tự thêm khi bật hiệu lực.'],
+  ['warranty', 'Chính sách bảo hành', true, ''],
+  ['perks', 'Ưu đãi đặc biệt', true, ''],
+];
+
+function renderContent() {
+  const d = db();
+  const c = d.content;
+  const sum = (k, isList) => (isList ? `${(c[k] || []).length} dòng · ${esc(((c[k] || [])[0] || {}).vi || '')}` : esc((c[k] && c[k].vi) || '').slice(0, 70) + '...');
+  let h = `<div class="card"><div class="label">${ic('list')}Nội dung trên báo giá trình sếp</div>
+    ${CONTENT_PARTS.map(([k, n, isList]) => `<div class="item" data-act="contentEdit" data-k="${k}"><div class="name">${n}<small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sum(k, isList)}</small></div><span class="iconbtn">${ic('edit')}</span></div>`).join('')}
+    <div class="item" data-act="contactEdit"><div class="name">Người liên hệ<small>${esc(c.contact.name)} · ${esc(c.contact.phone)}</small></div><span class="iconbtn">${ic('edit')}</span></div>
+    </div><div class="note" style="margin:0 2px">Dùng chung cho mọi dòng xe. Thông tin công ty, địa chỉ, logo sửa ở mục Đại lý.</div>`;
+  return h;
+}
+
+function editContent(k) {
+  const d = db();
+  const part = CONTENT_PARTS.find((x) => x[0] === k);
+  const [, title, isList, hint] = part;
+  const val = d.content[k];
+  const text = (lang) => (isList ? (val || []).map((x) => x[lang] || '').join('\n') : (val && val[lang]) || '');
+  app.openSheet({
+    title,
+    render: () => `<div class="card">${hint ? `<div class="note" style="margin-top:0">${esc(hint)}</div>` : ''}
+      ${LANG_F.map(([lg, n]) => `<label class="field"><span>${n}${lg === 'vi' ? (isList ? ' (mỗi dòng một ý)' : '') : ' (để trống thì chỉ in tiếng Việt)'}</span><textarea data-lang="${lg}" rows="${isList ? 4 : 5}">${esc(text(lg))}</textarea></label>`).join('')}</div>`,
+    footer: () => `<button class="btn ghost" data-act="default">${ic('refresh')}Mặc định</button><button class="btn" data-act="ok">${ic('save')}Lưu</button>`,
+    onAct(act) {
+      const host = document.getElementById('sheet');
+      if (act === 'default') {
+        if (!confirm('Đưa nội dung này về mặc định?')) return;
+        d.content[k] = seedContent()[k];
+      } else if (act === 'ok') {
+        const by = {};
+        for (const ta of host.querySelectorAll('textarea[data-lang]')) by[ta.dataset.lang] = ta.value;
+        if (isList) {
+          const vi = by.vi.split('\n').map((x) => x.trim());
+          const lines = (lg) => (by[lg] || '').split('\n').map((x) => x.trim());
+          d.content[k] = vi.map((x, i) => ({ vi: x, en: lines('en')[i] || '', zh: lines('zh')[i] || '', ko: lines('ko')[i] || '' })).filter((x) => x.vi);
+        } else d.content[k] = { vi: by.vi.trim(), en: by.en.trim(), zh: by.zh.trim(), ko: by.ko.trim() };
+      } else return;
+      store.save();
+      app.closeSheet();
+      app.render();
+      toast('Đã lưu');
+    },
+  });
+}
+
+function editContact() {
+  const d = db();
+  const c = d.content.contact;
+  app.openSheet({
+    title: 'Người liên hệ',
+    render: () => `<div class="card">
+      <label class="field"><span>Họ tên</span><input data-f="name" value="${esc(c.name)}"></label>
+      ${LANG_F.map(([lg, n]) => `<label class="field"><span>Chức danh (${n})</span><input data-t="${lg}" value="${esc(c.title[lg] || '')}"></label>`).join('')}
+      <label class="field"><span>Điện thoại</span><input data-f="phone" value="${esc(c.phone)}"></label>
+      <label class="field"><span>Email</span><input data-f="email" value="${esc(c.email)}"></label>
+      <label class="field"><span>Website</span><input data-f="websites" value="${esc(c.websites)}"></label></div>`,
+    footer: () => `<button class="btn" data-act="ok">${ic('save')}Lưu</button>`,
+    onAct(act) {
+      if (act !== 'ok') return;
+      const host = document.getElementById('sheet');
+      for (const el of host.querySelectorAll('[data-f]')) c[el.dataset.f] = el.value.trim();
+      for (const el of host.querySelectorAll('[data-t]')) c.title[el.dataset.t] = el.value.trim();
+      store.save();
+      app.closeSheet();
+      app.render();
+      toast('Đã lưu');
+    },
+  });
+}
+
 function render() {
   const sub = store.ui.dataSub || 'prices';
-  let h = `<div class="subtabs">${[['prices', 'Giá xe'], ['fees', 'Tỉnh, phí'], ['dealer', 'Đại lý'], ['backup', 'Sao lưu']].map(([k, n]) => `<button data-act="sub" data-k="${k}" class="${sub === k ? 'on' : ''}">${n}${k === 'backup' && store.backupDue() ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
+  let h = `<div class="subtabs">${[['prices', 'Giá xe'], ['fees', 'Tỉnh, phí'], ['specs', 'Ảnh, thông số'], ['content', 'Nội dung BG'], ['dealer', 'Đại lý'], ['backup', 'Sao lưu']].map(([k, n]) => `<button data-act="sub" data-k="${k}" class="${sub === k ? 'on' : ''}">${n}${k === 'backup' && store.backupDue() ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
   if (sub === 'prices') h += renderPrices();
   else if (sub === 'fees') h += renderFees();
+  else if (sub === 'specs') h += renderSpecs();
+  else if (sub === 'content') h += renderContent();
   else if (sub === 'dealer') h += renderDealers();
   else h += renderBackup();
   return h;
@@ -255,6 +441,12 @@ function onAct(act, el) {
       [d.versions[i], d.versions[j]] = [d.versions[j], d.versions[i]];
       break;
     }
+    case 'specEdit':
+      return editSpecs(el.dataset.id);
+    case 'contentEdit':
+      return editContent(el.dataset.k);
+    case 'contactEdit':
+      return editContact();
     case 'verEdit':
       return editVersion(el.dataset.id);
     case 'verAdd':

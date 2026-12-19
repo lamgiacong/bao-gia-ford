@@ -5,6 +5,10 @@ import { computeQuote, findVersion, versionLabel, currentPolicy, defaultBodyRate
 import { LANGS } from './i18n.js';
 import { renderQuote } from './quote-render.js';
 import { renderBlob, shareBlob } from './export.js';
+import { bossBlocks, paginate, pagesToPdf, PAGE_W } from './boss.js';
+
+const MAX_CARS = 4;
+const DEFAULT_COMPANY = 'QUÝ KHÁCH HÀNG';
 
 let app;
 const db = () => store.db;
@@ -35,6 +39,9 @@ function newQuote(versionId) {
     showValid: prev.showValid ?? true,
     payPlan: prev.payPlan ?? false,
     loanOn: prev.loanOn ?? false,
+    boss: prev.boss ?? false,
+    company: DEFAULT_COMPANY,
+    extraCars: [], // xe thêm vào báo giá trình sếp: { id, versionId, colorIdx, usePolicy, discount }
     loan: prev.loan || { ratio: 70, years: 5, bankId: d.banks[0] && d.banks[0].id },
   };
   resetGifts(q);
@@ -99,6 +106,32 @@ function quoteInput(qq) {
     : [];
   const services = qq.showServices ? db().services.filter((s) => qq.serviceOn[s.id]).map((s) => ({ ...s, on: true })) : [];
   return { ...qq, gifts, services };
+}
+
+// Xe thêm trong báo giá trình sếp: dùng chung các lựa chọn của báo giá chính,
+// chỉ khác xe, màu, giảm giá; quà lấy theo các mục đã tích (lọc theo loại xe)
+function extraInput(qq, ex) {
+  const d = db();
+  const v = findVersion(d, ex.versionId);
+  if (!v) return null;
+  const pol = currentPolicy(d, v.id);
+  const discount = ex.usePolicy ? (pol ? pol.discount : 0) : ex.discount;
+  const gifts = qq.showGifts
+    ? [...visibleGifts(qq, v).filter((g) => qq.giftOn[g.id]).map((g) => ({ ...g, on: true })), ...qq.extraGifts.filter((g) => g.on)]
+    : [];
+  const base = quoteInput(qq);
+  return { ...base, versionId: v.id, colorIdx: Math.min(ex.colorIdx || 0, v.colors.length - 1), discount, gifts, body: { ...qq.body, rate: defaultBodyRate(d, v) } };
+}
+
+export function bossCars(qq = q()) {
+  const d = db();
+  const main = quoteInput(qq);
+  const cars = [{ q: main, r: computeQuote(d, main) }];
+  for (const ex of qq.extraCars || []) {
+    const inp = extraInput(qq, ex);
+    if (inp) cars.push({ q: inp, r: computeQuote(d, inp), ex });
+  }
+  return cars;
 }
 
 export function computeCurrent() {
@@ -207,9 +240,19 @@ function render() {
     let b = `<div class="sub2">Ngôn ngữ</div>${seg('lang', LANGS.map((l) => [l.id, l.label]), qq.lang)}
       <div class="sub2">Đứng tên</div>${seg('dealer', Object.entries(d.dealers).map(([k, x]) => [k, esc(x.label)]), qq.dealer)}
       <div class="row" style="margin-top:6px"><span>Hiệu lực báo giá</span><span style="display:flex;align-items:center;gap:6px">${qq.showValid ? `<input class="num" style="width:52px" inputmode="numeric" data-bind="validDays" value="${qq.validDays}"><span class="unit">ngày</span>` : ''}${toggle('toggle', qq.showValid, 'data-k="showValid"')}</span></div>
-      <div class="row"><span>Kế hoạch thanh toán</span>${toggle('toggle', qq.payPlan, 'data-k="payPlan"')}</div>
-      <div class="row"><span>Bảng trả góp</span>${toggle('toggle', qq.loanOn, 'data-k="loanOn"')}</div>`;
-    if (qq.loanOn) {
+      ${qq.boss ? '' : `<div class="row"><span>Kế hoạch thanh toán</span>${toggle('toggle', qq.payPlan, 'data-k="payPlan"')}</div>
+      <div class="row"><span>Bảng trả góp</span>${toggle('toggle', qq.loanOn, 'data-k="loanOn"')}</div>`}
+      <div class="row"><span><b>Gửi trình sếp</b><small style="display:block;color:#8a919e;font-size:12px">Xuất file PDF theo mẫu báo giá công ty</small></span>${toggle('toggle', qq.boss, 'data-k="boss"')}</div>`;
+    if (qq.boss) {
+      const cars = bossCars(qq);
+      b += `<div class="bossbox"><div class="sub2" style="margin-top:2px">Kính gửi (tên công ty)</div>
+        <input class="num wide" style="font-weight:700;font-size:16px;padding:8px 10px" data-bind="company" value="${esc(qq.company || '')}" placeholder="${DEFAULT_COMPANY}">
+        <div class="sub2">Xe trong báo giá</div>
+        ${cars.map((c, i) => `<div class="car-row"><span class="no">${i + 1}</span><div class="nm">${esc(versionLabel(d, c.r.version))}${c.r.premiumColor ? ' · ' + esc(c.r.color.name) : ''}<small>Giảm ${fm(c.r.discount)} · lăn bánh ${fm(c.r.total)}${i === 0 ? ' · xe đang chọn ở trên' : ''}</small></div>${i > 0 ? `<button class="iconbtn blue" data-act="editCar" data-id="${c.ex.id}">${ic('edit')}</button><button class="iconbtn red" data-act="delCar" data-id="${c.ex.id}">${ic('trash')}</button>` : ''}</div>`).join('')}
+        ${cars.length < MAX_CARS ? `<button class="add" data-act="editCar">${ic('plus')}Thêm xe khác vào báo giá</button>` : `<div class="note">Tối đa ${MAX_CARS} xe trong một báo giá.</div>`}
+        <div class="note">Các xe dùng chung lựa chọn ở trên: cá nhân/công ty, tỉnh, quà đã tích, thân vỏ, phí, dịch vụ, ngôn ngữ.</div></div>`;
+    }
+    if (qq.loanOn && !qq.boss) {
       const banks = d.banks;
       const li = loanInfo(qq, r);
       b += `<div class="card" style="background:#f4f6fb;margin:4px 0 0">
@@ -226,7 +269,8 @@ function render() {
 
 function bar() {
   const r = computeCurrent();
-  return `<button class="tt" data-act="detail"><small>Tổng lăn bánh · chạm xem chi tiết</small><b>${fm(r.total)}</b></button><button class="btn white" data-act="preview">${ic('share')}Xuất ảnh</button>`;
+  const boss = q().boss;
+  return `<button class="tt" data-act="detail"><small>Tổng lăn bánh · chạm xem chi tiết</small><b>${fm(r.total)}</b></button><button class="btn white" data-act="${boss ? 'previewPdf' : 'preview'}">${ic('share')}${boss ? 'Xuất PDF' : 'Xuất ảnh'}</button>`;
 }
 
 function header() {
@@ -374,11 +418,152 @@ function showPreview() {
   });
 }
 
-function addHistory(number, r) {
+// ---------- báo giá trình sếp ----------
+function editCar(id) {
+  const d = db();
+  const qq = q();
+  qq.extraCars = qq.extraCars || [];
+  const orig = id ? qq.extraCars.find((x) => x.id === id) : null;
+  const used = [qq.versionId, ...qq.extraCars.map((x) => x.versionId)];
+  const firstFree = d.versions.find((v) => !used.includes(v.id) && v.lineId === findVersion(d, qq.versionId).lineId) || d.versions.find((v) => !used.includes(v.id)) || d.versions[0];
+  const car = orig ? { ...orig } : { id: uid(), versionId: firstFree.id, colorIdx: 0, usePolicy: true, discount: 0 };
+  const view = () => {
+    const v = findVersion(d, car.versionId);
+    const pol = currentPolicy(d, v.id);
+    const opts = d.lines.map((l) => {
+      const vs = d.versions.filter((x) => x.lineId === l.id);
+      return vs.length ? `<optgroup label="${esc(l.name)}">${vs.map((x) => `<option value="${x.id}" ${x.id === v.id ? 'selected' : ''}>${esc(l.name)} · ${esc(x.name)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+    const disc = car.usePolicy ? (pol ? pol.discount : 0) : car.discount;
+    return `<div class="card"><div class="selwrap">${ic('car')}<select data-f="version">${opts}</select><span class="chev">${ic('chev')}</span></div>
+      ${v.colors.length > 1 ? `<div class="r2"><div class="seg">${v.colors.map((c, i) => `<button data-act="color" data-i="${i}" class="${(car.colorIdx || 0) === i ? 'on' : ''}">${esc(c.name)}<small>${ftr(c.price)}</small></button>`).join('')}</div></div>` : ''}</div>
+      <div class="card"><div class="pol"><button data-act="pol" class="box ${car.usePolicy ? 'on' : ''}">${car.usePolicy ? ic('check') : ''}</button>
+      <div class="t" data-act="pol"><b>Đúng chính sách</b><br><span>${pol ? `Giảm ${ftr(pol.discount)}` : 'Chưa có chính sách'}</span></div>
+      <input class="inp" inputmode="numeric" data-f="discount" value="${fm(disc)}" ${car.usePolicy ? 'disabled' : ''}></div></div>`;
+  };
+  const read = () => {
+    const host = document.getElementById('sheet');
+    const sel = host.querySelector('[data-f=version]');
+    if (sel && sel.value !== car.versionId) {
+      car.versionId = sel.value;
+      car.colorIdx = 0;
+    }
+    const inp = host.querySelector('[data-f=discount]');
+    if (inp && !car.usePolicy) car.discount = parseMoney(inp.value);
+  };
+  app.openSheet({
+    title: orig ? 'Sửa xe trong báo giá' : 'Thêm xe vào báo giá',
+    render: view,
+    after(host) {
+      const sel = host.querySelector('[data-f=version]');
+      sel.onchange = () => {
+        read();
+        app.renderSheet();
+      };
+    },
+    footer: () => `<button class="btn" data-act="ok">${ic('save')}${orig ? 'Lưu' : 'Thêm xe'}</button>`,
+    onAct(act, el) {
+      read();
+      if (act === 'color') car.colorIdx = Number(el.dataset.i);
+      else if (act === 'pol') {
+        car.usePolicy = !car.usePolicy;
+        if (!car.usePolicy) {
+          const pol = currentPolicy(d, car.versionId);
+          car.discount = pol ? pol.discount : 0;
+        }
+      } else if (act === 'ok') {
+        if (orig) Object.assign(orig, car);
+        else qq.extraCars.push(car);
+        save();
+        app.closeSheet();
+        app.render();
+        return;
+      }
+      app.renderSheet();
+    },
+  });
+}
+
+function bossOpts(numberText) {
+  const qq = q();
+  const d = db();
+  return {
+    lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(),
+    showValid: qq.showValid, validDays: qq.validDays, company: qq.company || DEFAULT_COMPANY,
+    content: d.content, imageOf: (v) => store.imageOf(v),
+  };
+}
+
+function showPdfPreview() {
+  const today = todayISO();
+  const num = store.nextNumber(today);
+  const cars = bossCars();
+  const pages = paginate(bossBlocks(db(), cars, bossOpts(num.text)));
+  let blob = null;
+  let blobPromise = null;
+  const fname = `${num.text} Bao gia ${(q().company || DEFAULT_COMPANY).replace(/[\\/:*?"<>|]/g, '')}.pdf`;
+  app.openSheet({
+    title: `Báo giá trình sếp · ${pages.length} trang`,
+    render: () => `<div class="pdf-preview">${pages.map((p) => `<div class="pg">${p}</div>`).join('')}</div>`,
+    after(host) {
+      const wrap = host.querySelector('.pdf-preview');
+      const s = Math.min(1, (wrap.clientWidth - 4) / PAGE_W);
+      host.querySelectorAll('.pdf-preview .pg').forEach((pg) => {
+        const page = pg.querySelector('.pdfpage');
+        page.style.transform = `scale(${s})`;
+        pg.style.width = PAGE_W * s + 'px';
+        pg.style.height = 1123 * s + 'px';
+      });
+      if (!blobPromise) {
+        // dựng sẵn file PDF để khi bấm gửi, iPhone mở bảng chia sẻ ngay
+        const els = [...host.querySelectorAll('.pdf-preview .pdfpage')];
+        blobPromise = pagesToPdf(els);
+        blobPromise.then((b) => (blob = b)).catch((e) => toast('Lỗi tạo PDF: ' + (e.message || e)));
+      }
+    },
+    footer: () => `<button class="btn ghost" data-act="save-pdf">${ic('download')}Lưu PDF</button><button class="btn" data-act="share-pdf">${ic('share')}Gửi Zalo</button>`,
+    async onAct(act) {
+      if (act !== 'share-pdf' && act !== 'save-pdf') return;
+      const btns = document.querySelectorAll('#sheet .sf .btn');
+      btns.forEach((b) => (b.disabled = true));
+      try {
+        if (!blob) toast('Đang tạo PDF...');
+        const b = blob || (await blobPromise);
+        await shareFile(b, fname, 'application/pdf', act === 'share-pdf');
+        store.commitNumber(num.key, num.n);
+        addHistory(num.text, cars[0].r, cars);
+      } catch (e) {
+        if (e && e.name !== 'AbortError') toast('Không xuất được PDF: ' + (e.message || e));
+      } finally {
+        btns.forEach((x) => (x.disabled = false));
+      }
+    },
+  });
+}
+
+async function shareFile(blob, filename, type, preferShare) {
+  const file = new File([blob], filename, { type });
+  if (preferShare && navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file] });
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function addHistory(number, r, cars) {
   const d = db();
   const qq = q();
   d.history = d.history.filter((h) => h.number !== number);
-  d.history.unshift({ id: uid(), number, date: todayISO(), time: Date.now(), label: versionLabel(d, r.version), color: r.color.name, province: r.province.name, owner: qq.owner, discount: r.discount, total: r.total, q: JSON.parse(JSON.stringify(qq)) });
+  const label = cars && cars.length ? `PDF · ${qq.company || DEFAULT_COMPANY}` : versionLabel(d, r.version);
+  const color = cars && cars.length ? cars.map((c) => versionLabel(d, c.r.version)).join(', ') : r.color.name;
+  d.history.unshift({ id: uid(), number, date: todayISO(), time: Date.now(), label, color, province: r.province.name, owner: qq.owner, discount: r.discount, total: r.total, q: JSON.parse(JSON.stringify(qq)) });
   if (d.history.length > 300) d.history.length = 300;
   store.save();
 }
@@ -448,6 +633,13 @@ function onAct(act, el) {
       return editItem(el.dataset.kind, el.dataset.id);
     case 'detail':
       return showDetail();
+    case 'previewPdf':
+      return showPdfPreview();
+    case 'editCar':
+      return editCar(el.dataset.id);
+    case 'delCar':
+      qq.extraCars = (qq.extraCars || []).filter((x) => x.id !== el.dataset.id);
+      break;
     case 'preview':
       return showPreview();
     case 'reset':
@@ -465,7 +657,7 @@ function onChange(bind, el) {
   const qq = q();
   const d = db();
   if (bind === 'version') {
-    const keep = { owner: qq.owner, provinceId: qq.provinceId };
+    const keep = { owner: qq.owner, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [] };
     store.ui.quote = newQuote(el.value);
     Object.assign(store.ui.quote, keep);
   } else if (bind === 'discount') {
@@ -474,6 +666,8 @@ function onChange(bind, el) {
     qq.body.rate = parsePct(el.value);
   } else if (bind === 'validDays') {
     qq.validDays = Math.max(0, Math.round(Number(el.value) || 0));
+  } else if (bind === 'company') {
+    qq.company = el.value.trim().toUpperCase() || DEFAULT_COMPANY;
   } else if (bind === 'loanBank') {
     qq.loan.bankId = el.value;
   } else return;

@@ -6,6 +6,7 @@ const UI_KEY = 'baogiaford.ui.v1';
 const META_KEY = 'baogiaford.meta.v1';
 const SNAP_KEY = 'baogiaford.snaps.v1';
 const SNAP_MAX = 7;
+const IMG_KEY = 'baogiaford.img.v1'; // ảnh xe anh tải lên, lưu riêng cho nhẹ bản lưu tự động
 
 export const store = {
   db: null,
@@ -39,6 +40,17 @@ export const store = {
     const seed = seedDb();
     for (const k of Object.keys(seed)) if (this.db[k] === undefined) this.db[k] = seed[k];
     for (const k of Object.keys(seed.fees)) if (this.db.fees[k] === undefined) this.db.fees[k] = seed.fees[k];
+    for (const [k, d] of Object.entries(seed.dealers)) {
+      if (!this.db.dealers[k]) this.db.dealers[k] = d;
+      else for (const f of Object.keys(d)) if (this.db.dealers[k][f] === undefined) this.db.dealers[k][f] = d[f];
+    }
+    // Ảnh, thông số có sẵn của bản cập nhật: bổ sung cho xe chưa có
+    for (const sv of seed.versions) {
+      const v = this.db.versions.find((x) => x.id === sv.id);
+      if (!v) continue;
+      if ((!v.specs || !v.specs.length) && sv.specs.length) v.specs = sv.specs;
+      if (!v.image && sv.image) v.image = sv.image;
+    }
   },
   save() {
     try {
@@ -51,6 +63,34 @@ export const store = {
   },
   saveUi() {
     localStorage.setItem(UI_KEY, JSON.stringify(this.ui));
+  },
+  images() {
+    if (!this._img) {
+      try {
+        this._img = JSON.parse(localStorage.getItem(IMG_KEY) || '{}');
+      } catch {
+        this._img = {};
+      }
+    }
+    return this._img;
+  },
+  setImage(id, dataUrl) {
+    const m = this.images();
+    if (dataUrl) m[id] = dataUrl;
+    else delete m[id];
+    try {
+      localStorage.setItem(IMG_KEY, JSON.stringify(m));
+    } catch {
+      delete m[id];
+      alert('Bộ nhớ đầy, không lưu được ảnh. Anh xoá bớt ảnh xe khác.');
+      return false;
+    }
+    this.meta.lastChange = Date.now();
+    localStorage.setItem(META_KEY, JSON.stringify(this.meta));
+    return true;
+  },
+  imageOf(v) {
+    return this.images()[v.id] || v.image || null;
   },
   markBackup() {
     this.meta.lastBackup = Date.now();
@@ -94,13 +134,19 @@ export const store = {
     this.importJson(snap.json);
   },
   exportJson() {
-    return JSON.stringify({ app: 'bao-gia-ford', exportedAt: new Date().toISOString(), db: this.db }, null, 1);
+    return JSON.stringify({ app: 'bao-gia-ford', exportedAt: new Date().toISOString(), db: this.db, images: this.images() });
   },
   importJson(text) {
     const obj = JSON.parse(text);
     const db = obj.db || obj;
     if (!db.versions || !db.lines) throw new Error('File không đúng định dạng sao lưu của app');
     this.db = db;
+    if (obj.images) {
+      this._img = obj.images;
+      try {
+        localStorage.setItem(IMG_KEY, JSON.stringify(obj.images));
+      } catch {}
+    }
     this.fillMissing();
     this.save();
   },
