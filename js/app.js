@@ -1,0 +1,107 @@
+// Khung app: thanh tab, chuyển màn hình, bảng trượt (sheet), xử lý sự kiện chung.
+import { store } from './store.js';
+import { ic, esc } from './util.js';
+import quote from './ui-quote.js';
+import policy from './ui-policy.js';
+import loan from './ui-loan.js';
+import data from './ui-data.js';
+import history from './ui-history.js';
+
+const VIEWS = { quote, policy, loan, data, history };
+const TABS = [
+  ['quote', 'doc', 'Báo giá'],
+  ['policy', 'tag', 'Chính sách'],
+  ['loan', 'bank', 'Trả góp'],
+  ['data', 'database', 'Dữ liệu'],
+  ['history', 'clock', 'Lịch sử'],
+];
+
+export const app = {
+  tab: 'quote',
+  sheet: null, // { title, render(), onAct, onChange, footer() }
+  go(tab) {
+    this.tab = tab;
+    store.ui.tab = tab;
+    store.saveUi();
+    document.getElementById('view').scrollTop = 0;
+    this.render();
+  },
+  render() {
+    const v = VIEWS[this.tab];
+    const head = v.header ? v.header() : { title: '', sub: '' };
+    document.getElementById('appbar').innerHTML = `<div><h1>${esc(head.title)}</h1>${head.sub ? `<div class="sub">${esc(head.sub)}</div>` : ''}</div>${head.action || ''}`;
+    const view = document.getElementById('view');
+    const top = view.scrollTop;
+    view.innerHTML = v.render();
+    view.scrollTop = top;
+    const bar = document.getElementById('bar');
+    const barHtml = v.bar ? v.bar() : '';
+    bar.innerHTML = barHtml;
+    bar.style.display = barHtml ? '' : 'none';
+    document.getElementById('tabbar').innerHTML = TABS.map(([id, icon, name]) => `<button data-tab="${id}" class="${id === this.tab ? 'on' : ''}">${ic(icon)}${name}</button>`).join('');
+    if (this.sheet) this.renderSheet();
+  },
+  openSheet(sheet) {
+    this.sheet = sheet;
+    this.renderSheet();
+  },
+  closeSheet() {
+    this.sheet = null;
+    document.getElementById('sheet').innerHTML = '';
+  },
+  renderSheet() {
+    const s = this.sheet;
+    const host = document.getElementById('sheet');
+    const body = host.querySelector('.sb');
+    const top = body ? body.scrollTop : 0;
+    host.innerHTML = `<div class="sheet-bg" data-sheet-bg><div class="sheet">
+      <div class="sh"><b>${esc(s.title)}</b><button class="iconbtn" data-act="sheet-close">${ic('close')}</button></div>
+      <div class="sb">${s.render()}</div>${s.footer ? `<div class="sf">${s.footer()}</div>` : ''}</div></div>`;
+    const nb = host.querySelector('.sb');
+    if (nb) nb.scrollTop = top;
+    if (s.after) s.after(host);
+  },
+};
+
+function currentHandler(target) {
+  return target.closest('#sheet') && app.sheet ? app.sheet : VIEWS[app.tab];
+}
+
+function init() {
+  store.load();
+  app.tab = VIEWS[store.ui.tab] ? store.ui.tab : 'quote';
+  const root = document.getElementById('app');
+
+  document.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tab]');
+    if (tab) return app.go(tab.dataset.tab);
+    if (e.target.matches('[data-sheet-bg]')) return app.closeSheet();
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.dataset.act === 'sheet-close') return app.closeSheet();
+    const h = currentHandler(el);
+    if (h && h.onAct) h.onAct(el.dataset.act, el, e);
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.dataset || !el.dataset.bind) return;
+    const h = currentHandler(el);
+    if (h && h.onChange) h.onChange(el.dataset.bind, el, e);
+  });
+  // Bấm "Xong"/Enter trên bàn phím iPhone: rời ô nhập để lưu
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('input')) e.target.blur();
+  });
+  root.addEventListener('focusin', (e) => {
+    if (e.target.matches('input[inputmode="numeric"], input[inputmode="decimal"]')) setTimeout(() => e.target.select && e.target.select(), 0);
+  });
+
+  for (const v of Object.values(VIEWS)) if (v.init) v.init(app);
+  app.render();
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+init();

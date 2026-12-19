@@ -1,0 +1,70 @@
+// Chữ cố định trên ảnh báo giá, dịch sẵn sang Anh, Trung, Hàn.
+// Ngôn ngữ báo giá: 'vi' | 'en' | 'zh' | 'ko' (song ngữ Việt + ngôn ngữ đó)
+
+export const LANGS = [
+  { id: 'vi', label: 'Việt' },
+  { id: 'en', label: 'Việt–Anh' },
+  { id: 'zh', label: 'Việt–Trung' },
+  { id: 'ko', label: 'Việt–Hàn' },
+];
+
+// [vi, en, zh, ko]. {n} được thay bằng số.
+export const T = {
+  sub: ['Đại lý ủy quyền chính hãng Ford Việt Nam', 'Authorized dealer of Ford Vietnam', '福特越南官方授权经销商', '포드 베트남 공식 딜러'],
+  date: ['Ngày', 'Date', '日期', '날짜'],
+  no: ['Số', 'No.', '编号', '번호'],
+  title: ['BÁO GIÁ CHI PHÍ MUA XE', 'VEHICLE PURCHASE QUOTATION', '购车费用报价单', '차량 구매 비용 견적서'],
+  normalColor: ['Màu thường', 'Standard color', '普通颜色', '일반 색상'],
+  personal: ['Khách hàng cá nhân', 'Individual customer', '个人客户', '개인 고객'],
+  company: ['Khách hàng công ty', 'Corporate customer', '企业客户', '법인 고객'],
+  regAt: ['Đăng ký tại {p}', 'Registered in {p}', '{p}登记', '{p} 등록'],
+  biz: ['Kinh doanh vận tải', 'Commercial transport', '营运车辆', '운송 사업용'],
+  nonBiz: ['Không kinh doanh vận tải', 'Non-commercial use', '非营运车辆', '비사업용'],
+  secA: ['GIÁ XE (ĐÃ BAO GỒM VAT)', 'VEHICLE PRICE (VAT INCLUDED)', '车价（含增值税）', '차량 가격 (VAT 포함)'],
+  list: ['Giá niêm yết', 'List price', '牌价', '정가'],
+  discount: ['Giảm giá tiền mặt', 'Cash discount', '现金优惠', '현금 할인'],
+  secB: ['CHI PHÍ ĐĂNG KÝ, ĐĂNG KIỂM, BẢO HIỂM', 'REGISTRATION, INSPECTION & INSURANCE', '登记、年检及保险费用', '등록·검사·보험 비용'],
+  tax: ['Thuế trước bạ', 'Registration tax', '契税（登记费）', '취득세'],
+  inspection: ['Phí đăng kiểm', 'Inspection fee', '年检费', '차량 검사비'],
+  road: ['Phí bảo trì đường bộ ({n} năm)', 'Road maintenance fee ({n} year)', '道路养护费（{n}年）', '도로 유지비 ({n}년)'],
+  plate: ['Lệ phí cấp biển', 'License plate fee', '车牌费', '번호판 발급비'],
+  tnds: ['Bảo hiểm TNDS bắt buộc ({n} năm)', 'Compulsory liability insurance ({n} year)', '交强险（{n}年）', '의무 책임보험 ({n}년)'],
+  body: ['Bảo hiểm thân vỏ ({n} năm)', 'Vehicle body insurance ({n} year)', '车身险（{n}年）', '자차 보험 ({n}년)'],
+  secC: ['QUÀ TẶNG, PHỤ KIỆN', 'GIFTS & ACCESSORIES', '赠品及配件', '사은품 및 액세서리'],
+  secD: ['DỊCH VỤ ĐĂNG KÝ, ĐĂNG KIỂM', 'REGISTRATION SERVICES', '登记服务费', '등록 대행 서비스'],
+  free: ['Tặng', 'Free', '赠送', '증정'],
+  total: ['TỔNG CHI PHÍ LĂN BÁNH', 'TOTAL ON-ROAD COST', '落地总价', '총 출고 비용'],
+  valid: ['Báo giá có hiệu lực đến hết ngày {d}.', 'This quotation is valid until {d}.', '本报价有效期至{d}。', '본 견적은 {d}까지 유효합니다.'],
+  slogan: ['UY TÍN - TẬN TÂM - CHUYÊN NGHIỆP', 'Reputable - Dedicated - Professional', '诚信 - 用心 - 专业', '신뢰 - 정성 - 전문성'],
+  payPlan: ['KẾ HOẠCH THANH TOÁN', 'PAYMENT PLAN', '付款计划', '결제 계획'],
+  payCar: ['Thanh toán tiền xe (A)', 'Vehicle payment (A)', '支付车款 (A)', '차량 대금 결제 (A)'],
+  payCarOwn: ['Khách thanh toán tiền xe (A) phần còn lại', 'Customer pays remaining vehicle price (A)', '客户支付剩余车款 (A)', '고객 부담 차량 대금 잔액 (A)'],
+  payBank: ['Ngân hàng giải ngân', 'Bank disbursement', '银行放款', '은행 대출 실행'],
+  payOther: ['Thanh toán đăng ký, phụ kiện, dịch vụ (B + C + D)', 'Registration, accessories & services (B + C + D)', '登记、配件及服务费 (B + C + D)', '등록·액세서리·서비스 (B + C + D)'],
+  loanTitle: ['TRẢ GÓP THAM KHẢO', 'INSTALLMENT PLAN (REFERENCE)', '分期付款参考', '할부 참고'],
+  loanAmount: ['Ngân hàng hỗ trợ ({n}% giá xe)', 'Bank loan ({n}% of vehicle price)', '银行贷款（车价的{n}%）', '은행 대출 (차량 가격의 {n}%)'],
+  prepare: ['Khách hàng cần chuẩn bị', 'Customer needs to prepare', '客户需准备', '고객 준비 금액'],
+  term: ['Thời hạn vay', 'Loan term', '贷款期限', '대출 기간'],
+  termVal: ['{n} năm', '{n} years', '{n}年', '{n}년'],
+  rate: ['Lãi suất', 'Interest rate', '利率', '금리'],
+  rateVal: ['{a}%/năm trong {m} tháng đầu, sau đó {b}%/năm', '{a}%/year for the first {m} months, then {b}%/year', '前{m}个月年利率{a}%，之后{b}%', '첫 {m}개월 연 {a}%, 이후 연 {b}%'],
+  firstPay: ['Trả tháng đầu tiên', 'First month payment', '首月还款', '첫 달 상환액'],
+  afterPay: ['Trả tháng thứ {n}', 'Payment in month {n}', '第{n}个月还款', '{n}개월차 상환액'],
+  loanNote: ['Trả góp tính theo dư nợ giảm dần, lãi suất tham khảo theo ngân hàng tại thời điểm vay.', 'Reducing-balance method; rates are for reference and subject to the bank at the time of the loan.', '按递减余额计算，利率仅供参考，以贷款时银行政策为准。', '원금균등 상환 기준이며, 금리는 대출 시점 은행 정책에 따릅니다.'],
+};
+
+const IDX = { vi: 0, en: 1, zh: 2, ko: 3 };
+
+export function tr(key, lang, vars = {}) {
+  const row = T[key];
+  const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  const vi = fill(row[0]);
+  const second = lang && lang !== 'vi' ? fill(row[IDX[lang]]) : '';
+  return { vi, sub: second };
+}
+
+// Tên quà / dịch vụ do anh nhập: lấy bản dịch nếu có, trống thì không in dòng phụ
+export function trItem(item, lang) {
+  if (!lang || lang === 'vi') return { vi: item.name, sub: '' };
+  return { vi: item.name, sub: (item.tr && item.tr[lang]) || '' };
+}
