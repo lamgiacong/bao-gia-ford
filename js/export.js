@@ -1,10 +1,10 @@
 // Xuất ảnh PNG từ HTML báo giá và gửi qua bảng chia sẻ của iPhone (Zalo, Lưu ảnh...).
 
-// Dựng ảnh trong một khung ẩn, rộng đúng 390px, độ nét gấp 3 (ảnh rộng 1170px)
+// Dựng ảnh trong một khung ẩn rộng 480px, độ nét gấp 3 (ảnh rộng 1440px)
 export async function renderBlob(paperEl) {
   if (!window.html2canvas) throw new Error('Thiếu thư viện tạo ảnh');
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:390px;z-index:-1;';
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:480px;z-index:-1;';
   const clone = paperEl.cloneNode(true);
   clone.removeAttribute('id');
   clone.style.transform = 'none';

@@ -14,6 +14,8 @@ function inline(t) {
  * opts: { lang, dealer, number, dateISO, showValid, validDays, payPlan, loan }
  * loan: { ratio, amount, years, promoRate, promoMonths, afterRate, first, afterPromo } | null
  */
+export const PAPER_W = 480;
+
 export function renderQuote(db, q, r, opts) {
   const L = opts.lang || 'vi';
   const d = opts.dealer;
@@ -22,7 +24,8 @@ export function renderQuote(db, q, r, opts) {
   const prov = r.province;
   const provSub = (prov.tr && prov.tr[L]) || prov.name;
 
-  const colorTxt = r.premiumColor ? esc(r.color.name) : inline(tr('normalColor', L));
+  // Chỉ in tên màu khi màu có giá niêm yết cao hơn; màu thường thì không ghi gì
+  const colorTxt = r.premiumColor ? ` · ${esc(r.color.name)}` : '';
   const owner = tr(q.owner === 'company' ? 'company' : 'personal', L);
   const reg = { vi: tr('regAt', 'vi', { p: prov.name }).vi, sub: L !== 'vi' ? tr('regAt', L, { p: provSub }).sub : '' };
   const meta = [`<span>${ic('user')}${inline(owner)}</span>`, `<span>${ic('pin')}${inline(reg)}</span>`];
@@ -42,7 +45,7 @@ export function renderQuote(db, q, r, opts) {
     <div class="r"><b>${lbl(tr('sub', L))}</b>
     ${inline(tr('date', L))}: ${dmy(opts.dateISO)}<br>${inline(tr('no', L))}: ${esc(opts.number)}</div></div>
     <h2>${esc(tr('title', L).vi)}${L !== 'vi' ? `<small>${esc(tr('title', L).sub)}</small>` : ''}</h2>
-    <div class="car">Ford ${esc(versionLabel(db, r.version))} · ${colorTxt}</div>
+    <div class="car">Ford ${esc(versionLabel(db, r.version))}${colorTxt}</div>
     <div class="meta">${meta.join('')}</div><table>`;
 
   const used = [];
@@ -69,7 +72,13 @@ export function renderQuote(db, q, r, opts) {
     const sC = sec('gift', 'secC', allFree ? freeCell : num(r.C));
     used.push(sC.letter);
     h += sC.html;
-    r.gifts.forEach((g, i) => (h += row(i + 1, trItem(g, L), g.price ? num(g.price) : freeCell)));
+    // Quà có giá: từng dòng. Quà tặng: xếp 2 cột cho ảnh gọn, đỡ dài
+    const paid = r.gifts.filter((g) => g.price);
+    const freeG = r.gifts.filter((g) => !g.price);
+    paid.forEach((g, i) => (h += row(i + 1, trItem(g, L), num(g.price))));
+    if (freeG.length) {
+      h += `<tr><td class="k">${paid.length ? '+' : ''}</td><td colspan="2"><div class="gifts">${freeG.map((g) => `<div>${ic('check')}<span>${lbl(trItem(g, L))}</span></div>`).join('')}</div></td></tr>`;
+    }
   }
   if (r.services.length) {
     const sD = sec('clipboard', 'secD', num(r.D));

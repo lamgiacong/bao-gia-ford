@@ -140,7 +140,7 @@ function renderFees() {
 }
 
 // ---------- Đại lý, sao lưu ----------
-function renderBackup() {
+function renderDealers() {
   const d = db();
   let h = '';
   for (const [k, x] of Object.entries(d.dealers)) {
@@ -153,18 +153,67 @@ function renderBackup() {
       <label class="field"><span>Logo (in trên ảnh báo giá)</span><input type="file" accept="image/*" data-bind="logo" data-id="${k}"></label>
       <img src="${esc(x.logo)}" alt="" style="height:44px;margin-top:6px;object-fit:contain"></div>`;
   }
-  h += `<div class="card"><div class="label">${ic('save')}Sao lưu dữ liệu</div>
-    <div class="note" style="margin-top:0">Dữ liệu chỉ nằm trong điện thoại này. Anh nên sao lưu sau mỗi lần cập nhật giá, gửi file vào Zalo "Cloud của tôi" hoặc iCloud.</div>
-    <div class="btns"><button class="btn ghost" data-act="export">${ic('download')}Sao lưu</button><label class="btn ghost">${ic('upload')}Khôi phục<input type="file" accept=".json,application/json" data-bind="import" hidden></label></div>
-    <div class="btns"><button class="btn red" data-act="resetAll">${ic('refresh')}Về dữ liệu gốc</button></div></div>`;
   return h;
+}
+
+function ago(ms) {
+  if (!ms) return 'chưa có';
+  const days = Math.floor((Date.now() - ms) / 864e5);
+  const d = new Date(ms);
+  const p = (x) => String(x).padStart(2, '0');
+  const t = `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+  return days < 1 ? `${t} (hôm nay)` : `${t} (${days} ngày trước)`;
+}
+
+function renderBackup() {
+  const d = db();
+  const m = store.meta;
+  const due = store.backupDue();
+  const snaps = store.snapshots();
+  let h = `<div class="card"><div class="label">${ic('save')}Sao lưu ra file</div>
+    ${due ? `<div class="private bad" style="margin:0 0 8px">${ic('warn')}Dữ liệu đã thay đổi, anh nên sao lưu ngay.</div>` : ''}
+    <div class="row"><span>Lần sao lưu cuối</span><span class="v">${ago(m.lastBackup)}</span></div>
+    <div class="row"><span>Lần sửa dữ liệu cuối</span><span class="v">${ago(m.lastChange)}</span></div>
+    <div class="note">File gồm: giá xe, chính sách, quà tặng, dịch vụ, tỉnh, phí, ngân hàng, đại lý, lịch sử báo giá (${d.history.length}).</div>
+    <button class="btn block" style="margin-top:8px" data-act="export">${ic('download')}Sao lưu ngay</button>
+    <div class="note">Bấm "Sao lưu ngay" rồi chọn <b>Lưu vào Tệp</b> (iCloud Drive) hoặc gửi vào Zalo <b>Cloud của tôi</b>. Đổi máy hoặc lỡ xoá app thì dùng file này để khôi phục.</div></div>
+  <div class="card"><div class="label">${ic('upload')}Khôi phục từ file</div>
+    <label class="btn ghost block">${ic('upload')}Chọn file sao lưu (.json)<input type="file" accept=".json,application/json" data-bind="import" hidden></label>
+    <div class="note">Dữ liệu hiện tại sẽ được thay bằng dữ liệu trong file.</div></div>
+  <div class="card"><div class="label">${ic('clock')}Bản lưu tự động trong máy</div>
+    <div class="note" style="margin-top:0">Mỗi ngày mở app, app tự giữ 1 bản, tối đa ${7} bản gần nhất. Dùng khi lỡ sửa sai, muốn quay lại hôm trước.</div>
+    ${snaps.length ? snaps.map((x) => `<div class="hist"><div class="body"><div class="t">${ago(x.at)}</div></div><button class="btn ghost sm" data-act="snapRestore" data-at="${x.at}">Khôi phục</button></div>`).join('') : '<div class="note">Chưa có.</div>'}
+  </div>
+  <div class="card"><button class="btn red block" data-act="resetAll">${ic('refresh')}Về dữ liệu gốc</button></div>`;
+  return h;
+}
+
+export async function exportBackup() {
+  const blob = new Blob([store.exportJson()], { type: 'application/json' });
+  const name = `sao-luu-bao-gia-ford-${todayISO()}.json`;
+  const file = new File([blob], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+    }
+    store.markBackup();
+    toast('Đã sao lưu');
+  } catch (e) {
+    if (e && e.name !== 'AbortError') toast('Chưa sao lưu được: ' + (e.message || e));
+  }
+  app.render();
 }
 
 function render() {
   const sub = store.ui.dataSub || 'prices';
-  let h = `<div class="subtabs">${[['prices', 'Giá xe'], ['fees', 'Tỉnh, phí'], ['backup', 'Đại lý, sao lưu']].map(([k, n]) => `<button data-act="sub" data-k="${k}" class="${sub === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  let h = `<div class="subtabs">${[['prices', 'Giá xe'], ['fees', 'Tỉnh, phí'], ['dealer', 'Đại lý'], ['backup', 'Sao lưu']].map(([k, n]) => `<button data-act="sub" data-k="${k}" class="${sub === k ? 'on' : ''}">${n}${k === 'backup' && store.backupDue() ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
   if (sub === 'prices') h += renderPrices();
   else if (sub === 'fees') h += renderFees();
+  else if (sub === 'dealer') h += renderDealers();
   else h += renderBackup();
   return h;
 }
@@ -235,18 +284,17 @@ function onAct(act, el) {
       d[g] = d[g].filter((x) => x.id !== el.dataset.id);
       break;
     }
-    case 'export': {
-      const blob = new Blob([store.exportJson()], { type: 'application/json' });
-      const name = `bao-gia-ford-${todayISO()}.json`;
-      const file = new File([blob], name, { type: 'application/json' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
-      else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        a.click();
-      }
+    case 'export':
+      exportBackup();
       return;
+    case 'snapRestore': {
+      const at = Number(el.dataset.at);
+      if (!confirm('Khôi phục dữ liệu về bản lưu này? Dữ liệu hiện tại sẽ bị thay thế.')) return;
+      store.restoreSnapshot(at);
+      store.ui.quote = null;
+      store.saveUi();
+      toast('Đã khôi phục');
+      break;
     }
     case 'resetAll':
       if (!confirm('Xoá toàn bộ dữ liệu đã sửa, quay về dữ liệu gốc? Anh nên sao lưu trước.')) return;

@@ -38,7 +38,7 @@ export const app = {
     const barHtml = v.bar ? v.bar() : '';
     bar.innerHTML = barHtml;
     bar.style.display = barHtml ? '' : 'none';
-    document.getElementById('tabbar').innerHTML = TABS.map(([id, icon, name]) => `<button data-tab="${id}" class="${id === this.tab ? 'on' : ''}">${ic(icon)}${name}</button>`).join('');
+    document.getElementById('tabbar').innerHTML = TABS.map(([id, icon, name]) => `<button data-tab="${id}" class="${id === this.tab ? 'on' : ''}"><span class="ti">${ic(icon)}${id === 'data' && store.backupDue() ? '<span class="dot"></span>' : ''}</span>${name}</button>`).join('');
     if (this.sheet) this.renderSheet();
   },
   openSheet(sheet) {

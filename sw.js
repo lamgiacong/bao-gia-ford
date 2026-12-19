@@ -1,6 +1,6 @@
 // Lưu sẵn các file của app để mở được cả khi không có mạng.
 // Mỗi lần sửa app, tăng số phiên bản để điện thoại tải bản mới.
-const CACHE = 'baogiaford-v1';
+const CACHE = 'baogiaford-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/data.js', 'js/calc.js', 'js/parse.js', 'js/store.js', 'js/i18n.js',

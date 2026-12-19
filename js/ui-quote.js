@@ -340,8 +340,8 @@ function showPreview() {
       const wrap = host.querySelector('.paper-wrap');
       const paper = host.querySelector('#paper');
       const avail = wrap.clientWidth;
-      if (avail < 390) {
-        const s = avail / 390;
+      if (avail < 480) {
+        const s = avail / 480;
         paper.style.transform = `scale(${s})`;
         paper.style.transformOrigin = 'top left';
         wrap.style.height = paper.offsetHeight * s + 'px';
