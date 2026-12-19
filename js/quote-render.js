@@ -72,13 +72,7 @@ export function renderQuote(db, q, r, opts) {
     const sC = sec('gift', 'secC', allFree ? freeCell : num(r.C));
     used.push(sC.letter);
     h += sC.html;
-    // Quà có giá: từng dòng. Quà tặng: xếp 2 cột cho ảnh gọn, đỡ dài
-    const paid = r.gifts.filter((g) => g.price);
-    const freeG = r.gifts.filter((g) => !g.price);
-    paid.forEach((g, i) => (h += row(i + 1, trItem(g, L), num(g.price))));
-    if (freeG.length) {
-      h += `<tr><td class="k">${paid.length ? '+' : ''}</td><td colspan="2"><div class="gifts">${freeG.map((g) => `<div>${ic('check')}<span>${lbl(trItem(g, L))}</span></div>`).join('')}</div></td></tr>`;
-    }
+    r.gifts.forEach((g, i) => (h += row(i + 1, trItem(g, L), g.price ? num(g.price) : freeCell)));
   }
   if (r.services.length) {
     const sD = sec('clipboard', 'secD', num(r.D));
