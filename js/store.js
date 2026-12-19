@@ -1,10 +1,12 @@
 // Lưu toàn bộ dữ liệu trên điện thoại (localStorage) + sao lưu/khôi phục file JSON.
+import { APP_VERSION } from './version.js';
 import { seedDb } from './data.js';
 
 const KEY = 'baogiaford.db.v1';
 const UI_KEY = 'baogiaford.ui.v1';
 const META_KEY = 'baogiaford.meta.v1';
 const SNAP_KEY = 'baogiaford.snaps.v1';
+export const BACKUP_DAYS = 10;
 const SNAP_MAX = 7;
 const IMG_KEY = 'baogiaford.img.v1'; // ảnh xe anh tải lên, lưu riêng cho nhẹ bản lưu tự động
 
@@ -92,16 +94,39 @@ export const store = {
   imageOf(v) {
     return this.images()[v.id] || v.image || null;
   },
-  markBackup() {
-    this.meta.lastBackup = Date.now();
+  // kind: 'auto' (file sao lưu định kỳ, cùng tên, ghi đè) | 'manual' (file thủ công, tên theo giờ)
+  markBackup(kind = 'manual') {
+    const now = Date.now();
+    this.meta.lastBackup = now;
+    if (kind === 'auto') this.meta.lastAuto = now;
+    else this.meta.lastManual = now;
+    this.meta.snoozeUntil = 0;
+    this.saveMeta();
+  },
+  saveMeta() {
     localStorage.setItem(META_KEY, JSON.stringify(this.meta));
   },
-  // Cần nhắc sao lưu: có thay đổi sau lần sao lưu cuối và đã quá 7 ngày (hoặc chưa sao lưu lần nào)
+  // Đến hạn sao lưu định kỳ: đã quá 10 ngày từ lần sao lưu tự động cuối (hoặc chưa sao lưu lần nào) và dữ liệu có thay đổi
   backupDue() {
-    const { lastBackup, lastChange } = this.meta;
+    const { lastChange } = this.meta;
+    const last = this.lastAutoAt();
     if (!lastChange) return false;
-    if (!lastBackup) return true;
-    return lastChange > lastBackup && Date.now() - lastBackup > 7 * 864e5;
+    if (!last) return true;
+    return lastChange > last && Date.now() - last >= BACKUP_DAYS * 864e5;
+  },
+  // Mốc tính chu kỳ 10 ngày: lần sao lưu tự động cuối (bản cũ chưa có thì lấy lần sao lưu cuối)
+  lastAutoAt() {
+    return this.meta.lastAuto || this.meta.lastBackup || 0;
+  },
+  // Có nên bật hộp nhắc khi mở app (đến hạn và không bấm "Để mai")
+  backupPrompt() {
+    return this.backupDue() && Date.now() > (this.meta.snoozeUntil || 0);
+  },
+  snoozeBackup() {
+    const d = new Date();
+    d.setHours(24, 0, 0, 0);
+    this.meta.snoozeUntil = d.getTime();
+    this.saveMeta();
   },
   // Bản lưu tự động trong máy: mỗi ngày mở app giữ 1 bản, tối đa 7 bản gần nhất
   snapshots() {
@@ -134,7 +159,7 @@ export const store = {
     this.importJson(snap.json);
   },
   exportJson() {
-    return JSON.stringify({ app: 'bao-gia-ford', exportedAt: new Date().toISOString(), db: this.db, images: this.images() });
+    return JSON.stringify({ app: 'bao-gia-ford', version: APP_VERSION, exportedAt: new Date().toISOString(), db: this.db, images: this.images() });
   },
   importJson(text) {
     const obj = JSON.parse(text);

@@ -4,7 +4,7 @@ import { ic, esc } from './util.js';
 import quote from './ui-quote.js';
 import policy from './ui-policy.js';
 import loan from './ui-loan.js';
-import data from './ui-data.js';
+import data, { promptBackup } from './ui-data.js';
 import history from './ui-history.js';
 
 const VIEWS = { quote, policy, loan, data, history };
@@ -98,6 +98,7 @@ function init() {
 
   for (const v of Object.values(VIEWS)) if (v.init) v.init(app);
   app.render();
+  if (store.backupPrompt()) setTimeout(promptBackup, 600);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

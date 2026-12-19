@@ -3,6 +3,8 @@ import { store } from './store.js';
 import { ic, fm, ftr, esc, parseMoney, pct, parsePct, uid, toast, todayISO } from './util.js';
 import { taxBase, defaultBodyRate } from './calc.js';
 import { seedContent } from './data.js';
+import { BACKUP_DAYS } from './store.js';
+import { APP_VERSION, APP_DATE } from './version.js';
 
 let app;
 const db = () => store.db;
@@ -166,32 +168,61 @@ function ago(ms) {
   return days < 1 ? `${t} (hôm nay)` : `${t} (${days} ngày trước)`;
 }
 
+const FOLDER = 'Sao lưu Báo giá Ford';
+const AUTO_NAME = 'BaoGiaFord-SaoLuu-TuDong.json';
+
+function manualName() {
+  const d = new Date();
+  const p = (x) => String(x).padStart(2, '0');
+  return `BaoGiaFord-SaoLuu-ThuCong-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}.json`;
+}
+
+function nextAuto() {
+  const last = store.lastAutoAt();
+  if (!last) return 'ngay khi có dữ liệu thay đổi';
+  const t = last + BACKUP_DAYS * 864e5;
+  const days = Math.ceil((t - Date.now()) / 864e5);
+  const d = new Date(t);
+  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}${days > 0 ? ` (còn ${days} ngày)` : ' (đã đến hạn)'}`;
+}
+
+const SAVE_HOW = `Khi bảng chia sẻ hiện ra, chọn <b>Lưu vào Tệp</b> → mở thư mục <b>${FOLDER}</b> → <b>Lưu</b>. Lần đầu bấm biểu tượng thư mục có dấu + để tạo thư mục này; các lần sau iPhone tự mở sẵn thư mục đã dùng lần trước.`;
+
 function renderBackup() {
   const d = db();
   const m = store.meta;
   const due = store.backupDue();
   const snaps = store.snapshots();
-  let h = `<div class="card"><div class="label">${ic('save')}Sao lưu ra file</div>
-    ${due ? `<div class="private bad" style="margin:0 0 8px">${ic('warn')}Dữ liệu đã thay đổi, anh nên sao lưu ngay.</div>` : ''}
-    <div class="row"><span>Lần sao lưu cuối</span><span class="v">${ago(m.lastBackup)}</span></div>
+  let h = `<div class="card"><div class="label">${ic('clock')}Sao lưu tự động (${BACKUP_DAYS} ngày 1 lần)</div>
+    ${due ? `<div class="private bad" style="margin:0 0 8px">${ic('warn')}Đã đến hạn sao lưu định kỳ.</div>` : ''}
+    <div class="row"><span>Lần tự động cuối</span><span class="v">${ago(m.lastAuto)}</span></div>
+    <div class="row"><span>Lần tiếp theo</span><span class="v">${nextAuto()}</span></div>
+    <button class="btn block" style="margin-top:8px" data-act="backupAuto">${ic('download')}Sao lưu tự động ngay</button>
+    <div class="note">Cứ ${BACKUP_DAYS} ngày (nếu dữ liệu có thay đổi), mở app sẽ hiện nhắc sao lưu. File luôn tên <b>${AUTO_NAME}</b>, lưu vào cùng thư mục thì iPhone hỏi <b>Thay thế</b>, anh chọn Thay thế để file mới ghi đè file cũ.</div></div>
+  <div class="card"><div class="label">${ic('save')}Sao lưu thủ công</div>
+    <div class="row"><span>Lần thủ công cuối</span><span class="v">${ago(m.lastManual)}</span></div>
     <div class="row"><span>Lần sửa dữ liệu cuối</span><span class="v">${ago(m.lastChange)}</span></div>
-    <div class="note">File gồm: giá xe, chính sách, quà tặng, dịch vụ, tỉnh, phí, ngân hàng, đại lý, lịch sử báo giá (${d.history.length}).</div>
-    <button class="btn block" style="margin-top:8px" data-act="export">${ic('download')}Sao lưu ngay</button>
-    <div class="note">Bấm "Sao lưu ngay" rồi chọn <b>Lưu vào Tệp</b> (iCloud Drive) hoặc gửi vào Zalo <b>Cloud của tôi</b>. Đổi máy hoặc lỡ xoá app thì dùng file này để khôi phục.</div></div>
+    <button class="btn ghost block" style="margin-top:8px" data-act="export">${ic('download')}Sao lưu thủ công</button>
+    <div class="note">Mỗi file thủ công có tên kèm ngày giờ (ví dụ ${manualName()}) nên không bao giờ ghi đè file nào. Dùng trước khi sửa nhiều giá hoặc nhập chính sách mới.</div></div>
+  <div class="card"><div class="label">${ic('database')}Lưu ở đâu</div>
+    <div class="note" style="margin-top:0">${SAVE_HOW}</div>
+    <div class="note">Nên tạo thư mục trong <b>iCloud Drive</b> để đổi máy vẫn còn. File gồm: giá xe, chính sách, quà tặng, dịch vụ, tỉnh, phí, ngân hàng, đại lý, ảnh xe, lịch sử báo giá (${d.history.length}).</div></div>
   <div class="card"><div class="label">${ic('upload')}Khôi phục từ file</div>
     <label class="btn ghost block">${ic('upload')}Chọn file sao lưu (.json)<input type="file" accept=".json,application/json" data-bind="import" hidden></label>
-    <div class="note">Dữ liệu hiện tại sẽ được thay bằng dữ liệu trong file.</div></div>
-  <div class="card"><div class="label">${ic('clock')}Bản lưu tự động trong máy</div>
-    <div class="note" style="margin-top:0">Mỗi ngày mở app, app tự giữ 1 bản, tối đa ${7} bản gần nhất. Dùng khi lỡ sửa sai, muốn quay lại hôm trước.</div>
+    <div class="note">Chọn file trong thư mục ${FOLDER}. Dữ liệu hiện tại sẽ được thay bằng dữ liệu trong file.</div></div>
+  <div class="card"><div class="label">${ic('clock')}Bản lưu dự phòng trong máy</div>
+    <div class="note" style="margin-top:0">Ngoài file, mỗi ngày mở app, app tự giữ 1 bản ngay trong máy, tối đa 7 bản gần nhất. Dùng khi lỡ sửa sai, muốn quay lại hôm trước (mất nếu xoá app).</div>
     ${snaps.length ? snaps.map((x) => `<div class="hist"><div class="body"><div class="t">${ago(x.at)}</div></div><button class="btn ghost sm" data-act="snapRestore" data-at="${x.at}">Khôi phục</button></div>`).join('') : '<div class="note">Chưa có.</div>'}
   </div>
+  <div class="card"><div class="row"><span>Phiên bản app</span><span class="v">${APP_VERSION} · ${APP_DATE}</span></div></div>
   <div class="card"><button class="btn red block" data-act="resetAll">${ic('refresh')}Về dữ liệu gốc</button></div>`;
   return h;
 }
 
-export async function exportBackup() {
+// kind 'auto': file cố định tên (ghi đè file tự động trước); 'manual': tên theo ngày giờ
+export async function exportBackup(kind = 'manual') {
   const blob = new Blob([store.exportJson()], { type: 'application/json' });
-  const name = `sao-luu-bao-gia-ford-${todayISO()}.json`;
+  const name = kind === 'auto' ? AUTO_NAME : manualName();
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
@@ -201,14 +232,32 @@ export async function exportBackup() {
       a.download = name;
       a.click();
     }
-    store.markBackup();
-    toast('Đã sao lưu');
+    store.markBackup(kind);
+    toast(kind === 'auto' ? 'Đã sao lưu tự động' : 'Đã sao lưu thủ công');
+    if (app.sheet && app.sheet.backup) app.closeSheet();
   } catch (e) {
     if (e && e.name !== 'AbortError') toast('Chưa sao lưu được: ' + (e.message || e));
   }
   app.render();
 }
 
+// Hộp nhắc khi mở app đến hạn sao lưu định kỳ
+export function promptBackup() {
+  app.openSheet({
+    title: 'Đến hạn sao lưu',
+    backup: true,
+    render: () => `<div class="note" style="margin-top:0;font-size:15px;color:inherit">Đã ${store.lastAutoAt() ? `${Math.floor((Date.now() - store.lastAutoAt()) / 864e5)} ngày` : 'lâu'} chưa sao lưu tự động và dữ liệu có thay đổi. Bấm <b>Sao lưu tự động</b>, file <b>${AUTO_NAME}</b> sẽ thay file tự động lần trước.</div><div class="note">${SAVE_HOW}</div><div class="note">App ${APP_VERSION}</div>`,
+    footer: () => `<div class="grid2"><button class="btn ghost" data-act="snooze">Để mai</button><button class="btn" data-act="backupAuto">${ic('download')}Sao lưu tự động</button></div>`,
+    onAct(act) {
+      if (act === 'backupAuto') exportBackup('auto');
+      if (act === 'snooze') {
+        store.snoozeBackup();
+        app.closeSheet();
+        app.render();
+      }
+    },
+  });
+}
 
 // ---------- Ảnh, thông số (dùng cho báo giá trình sếp) ----------
 const LANG_F = [['vi', 'Tiếng Việt'], ['en', 'Tiếng Anh'], ['zh', 'Tiếng Trung'], ['ko', 'Tiếng Hàn']];
@@ -404,7 +453,7 @@ function render() {
 }
 
 function header() {
-  return { title: 'Dữ liệu', sub: `${db().versions.length} phiên bản · ${db().provinces.length} tỉnh` };
+  return { title: 'Dữ liệu', sub: `${db().versions.length} phiên bản · ${db().provinces.length} tỉnh · App ${APP_VERSION}` };
 }
 
 function onAct(act, el) {
@@ -476,7 +525,10 @@ function onAct(act, el) {
       break;
     }
     case 'export':
-      exportBackup();
+      exportBackup('manual');
+      return;
+    case 'backupAuto':
+      exportBackup('auto');
       return;
     case 'snapRestore': {
       const at = Number(el.dataset.at);
