@@ -1,0 +1,18 @@
+# Dùng khi đặt app trong 1 thư mục trên hosting (Apache/LiteSpeed) của website WordPress
+# Không cho Google lập chỉ mục app
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+  # Luôn tải bản mới nhất của các file điều khiển cập nhật
+  <FilesMatch "^(sw\.js|index\.html|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType text/javascript .js .mjs
+</IfModule>
+# Tắt rewrite của WordPress trong thư mục này
+<IfModule mod_rewrite.c>
+  RewriteEngine Off
+</IfModule>
+Options -Indexes
