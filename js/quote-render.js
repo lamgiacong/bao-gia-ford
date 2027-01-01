@@ -112,7 +112,7 @@ export function renderQuote(db, q, r, opts) {
       h2 += step('✓', 'ok', t('pExtra'), tag('ok', 'pPaid'), p.extraSum, list);
     }
     const dueT = t('pDue');
-    h2 += `<div class="pst pdue-row"><div class="pdot due">${no()}</div><div class="pdue"><div class="ph"><span>${lbl(dueT)}</span><b>${fm(p.due)}</b></div><div class="psub">
+    h2 += `<div class="pst pdue-row"><div class="pdot due">${no()}</div><div class="pdue"><div class="ph"><span>${lbl(dueT)}</span><b>${fm(p.shown)}</b></div><div class="psub">
       <div class="prw"><span>• ${lbl(t('pCar'))}</span><b>${fm(p.car)}</b></div>
       <div class="prw"><span>• ${lbl(otherT)}</span><b>${fm(p.other)}</b></div></div></div></div>`;
     if (p.bank) h2 += step(no(), 'bk', t('payBank'), tag('bk', 'pBankPays'), p.bank);

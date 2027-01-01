@@ -157,7 +157,7 @@ export function resolveLoan(carPrice, loan = {}) {
 /**
  * Chia tổng lăn bánh theo thứ tự: 1 đặt cọc → 2 các khoản thanh toán thêm → 3 còn cần thanh toán
  * (phần còn lại tiền xe + đăng ký, phụ kiện, dịch vụ) → 4 ngân hàng giải ngân.
- * pay: { deposit, depositPaid, extras: [{ name, amount }], car } (deposit/car null = tự tính)
+ * pay: { deposit, depositPaid, extras: [{ name, amount }], car, other } (null = tự tính)
  */
 export function payPlan(r, bank, pay = {}) {
   const deposit = pay.deposit ?? DEFAULT_DEPOSIT;
@@ -165,15 +165,21 @@ export function payPlan(r, bank, pay = {}) {
   const extraSum = extras.reduce((s, x) => s + x.amount, 0);
   const due = r.total - bank - deposit - extraSum;
   const carAuto = Math.max(0, Math.min(due, r.A - bank - deposit - extraSum));
+  // Dòng đăng ký bình thường tự nhảy theo tiền xe; sửa tay thì giữ số anh nhập, tiền xe không đổi.
+  // Khi đó "còn cần thanh toán" hiển thị = tiền xe + đăng ký, lệch so với tổng thì chỉ cảnh báo.
   const carManual = pay.car != null;
   const car = carManual ? pay.car : carAuto;
-  const other = due - car;
+  const otherAuto = due - car;
+  const otherManual = pay.other != null;
+  const other = otherManual ? pay.other : otherAuto;
+  const shown = car + other;
+  const diff = shown - due;
   const paid = (pay.depositPaid ? deposit : 0) + extraSum;
   let error = '';
   if (due < 0) error = `Tiền cọc và các khoản đã thanh toán vượt số khách phải trả ${fmv(-due)}`;
-  else if (other < 0) error = `Phần còn lại tiền xe vượt số còn cần thanh toán ${fmv(-other)}`;
+  else if (!otherManual && other < 0) error = `Phần còn lại tiền xe vượt số còn cần thanh toán ${fmv(-other)}`;
   return {
-    deposit, depositPaid: !!pay.depositPaid, extras, extraSum, bank, due, carAuto, car, carManual, other,
+    deposit, depositPaid: !!pay.depositPaid, extras, extraSum, bank, due, carAuto, car, carManual, otherAuto, otherManual, other, shown, diff,
     otherIsBCD: other === r.total - r.A, paid, customer: r.total - bank, error,
   };
 }

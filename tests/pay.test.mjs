@@ -47,3 +47,24 @@ test('mua tiền mặt, chưa cọc', () => {
   assert.equal(p.car, 646_000_000);
   assert.equal(p.paid, 0);
 });
+
+test('sửa tay dòng đăng ký: tiền xe giữ nguyên, lệch chỉ cảnh báo', async () => {
+  const { payPlan } = await import('../js/calc.js');
+  const r = { total: 705236600, A: 646000000 };
+  const p0 = payPlan(r, 452200000, { depositPaid: true, extras: [{ amount: 50000000 }] });
+  const p = payPlan(r, 452200000, { depositPaid: true, extras: [{ amount: 50000000 }], other: 65000000 });
+  assert.equal(p.car, p0.car);
+  assert.equal(p.other, 65000000);
+  assert.equal(p.shown, p.car + 65000000);
+  assert.equal(p.diff, 65000000 - p0.other);
+  assert.equal(p.error, '');
+});
+
+test('gõ tắt tiền: 56,5 = 56,5 triệu, 5.000 = 5 triệu... đủ số giữ nguyên', async () => {
+  const { parseMoney } = await import('../js/util.js');
+  assert.equal(parseMoney('60'), 60000000);
+  assert.equal(parseMoney('56,5'), 56500000);
+  assert.equal(parseMoney('56.5'), 56500000);
+  assert.equal(parseMoney('500.000'), 500000);
+  assert.equal(parseMoney('60.000.000'), 60000000);
+});

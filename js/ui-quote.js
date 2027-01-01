@@ -163,7 +163,7 @@ function payState(qq) {
 }
 
 function payInfo(qq, r) {
-  if (!qq.payPlan || qq.boss) return null;
+  if (!qq.payPlan) return null;
   const li = loanInfo(qq, r);
   return payPlan(r, li ? li.amount : 0, payState(qq));
 }
@@ -211,7 +211,7 @@ function render() {
   }
   h += `<div class="card"><div class="pol"><button data-act="usePolicy" class="box ${qq.usePolicy ? 'on' : ''}">${qq.usePolicy ? ic('check') : ''}</button>
     <div class="t" data-act="usePolicy"><b>Đúng chính sách</b><br><span>${polTxt}</span></div>
-    <input class="inp" inputmode="numeric" data-bind="discount" value="${fm(r.discount)}" ${qq.usePolicy ? 'disabled' : ''} aria-label="Giảm giá"></div>${priv}</div>`;
+    <input class="inp" inputmode="decimal" data-money data-bind="discount" value="${fm(r.discount)}" ${qq.usePolicy ? 'disabled' : ''} aria-label="Giảm giá"></div>${priv}</div>`;
 
   // quà tặng
   const gifts = visibleGifts(qq, v);
@@ -260,8 +260,8 @@ function render() {
     let b = `<div class="sub2">Ngôn ngữ</div>${seg('lang', LANGS.map((l) => [l.id, l.label]), qq.lang)}
       <div class="sub2">Đứng tên</div>${seg('dealer', Object.entries(d.dealers).map(([k, x]) => [k, esc(x.label)]), qq.dealer)}
       <div class="row" style="margin-top:6px"><span>Hiệu lực báo giá</span><span style="display:flex;align-items:center;gap:6px">${qq.showValid ? `<input class="num" style="width:52px" inputmode="numeric" data-bind="validDays" value="${qq.validDays}"><span class="unit">ngày</span>` : ''}${toggle('toggle', qq.showValid, 'data-k="showValid"')}</span></div>
-      ${qq.boss ? '' : `<div class="row"><span>Kế hoạch thanh toán</span>${toggle('toggle', qq.payPlan, 'data-k="payPlan"')}</div>
-      <div class="row"><span>Bảng trả góp</span>${toggle('toggle', qq.loanOn, 'data-k="loanOn"')}</div>`}
+      <div class="row"><span>Kế hoạch thanh toán</span>${toggle('toggle', qq.payPlan, 'data-k="payPlan"')}</div>
+      <div class="row"><span>Bảng trả góp</span>${toggle('toggle', qq.loanOn, 'data-k="loanOn"')}</div>
       <div class="row"><span><b>Gửi trình sếp</b><small style="display:block;color:#8a919e;font-size:12px">Xuất file PDF theo mẫu báo giá công ty</small></span>${toggle('toggle', qq.boss, 'data-k="boss"')}</div>`;
     if (qq.boss) {
       const cars = bossCars(qq);
@@ -272,8 +272,8 @@ function render() {
         ${cars.length < MAX_CARS ? `<button class="add" data-act="editCar">${ic('plus')}Thêm xe khác vào báo giá</button>` : `<div class="note">Tối đa ${MAX_CARS} xe trong một báo giá.</div>`}
         <div class="note">Các xe dùng chung lựa chọn ở trên: cá nhân/công ty, tỉnh, quà đã tích, thân vỏ, phí, dịch vụ, ngôn ngữ.</div></div>`;
     }
-    if (qq.payPlan && !qq.boss) b += payCard(qq, r);
-    if (qq.loanOn && !qq.boss) b += loanCard(qq, r);
+    if (qq.payPlan) b += payCard(qq, r);
+    if (qq.loanOn) b += loanCard(qq, r);
     return b;
   });
   return h;
@@ -284,19 +284,19 @@ const inUnit = (bind, val, ph, unit, extra = '') => `<div class="inunit ${extra.
 function payCard(qq, r) {
   const p = payInfo(qq, r);
   const ps = payState(qq);
-  const money = (bind, val, ph, cls = '', id = '') => `<input class="num pin ${cls}" inputmode="numeric" data-bind="${bind}" ${id ? `data-id="${id}"` : ''} value="${val == null ? '' : fm(val)}" placeholder="${ph}">`;
+  const money = (bind, val, ph, cls = '', id = '') => `<input class="num pin ${cls}" inputmode="decimal" data-money data-bind="${bind}" ${id ? `data-id="${id}"` : ''} value="${val == null ? '' : fm(val)}" placeholder="${ph}">`;
   const total = p.deposit + p.extraSum + p.car + p.other + p.bank;
-  return `<div class="card paycard">
+  return `<div class="card paycard">${qq.boss ? '<div class="note" style="margin-top:0">PDF trình sếp: mỗi xe app tự chia theo giá xe đó, không dùng số sửa tay ở dòng tiền xe và đăng ký.</div>' : ''}
     <div class="pline"><div class="nm">1. Đặt cọc ký hợp đồng<small>Mặc định ${fm(DEFAULT_DEPOSIT)}</small></div>${money('payDeposit', ps.deposit, fm(DEFAULT_DEPOSIT))}</div>
     <div class="pline"><div class="nm" style="font-size:14px">Khách đã nộp tiền cọc</div>${toggle('payDepPaid', ps.depositPaid)}</div>
     <div class="plab"><span>2. CÁC KHOẢN THANH TOÁN THÊM</span><span class="g">${p.extraSum ? fm(p.extraSum) : ''}</span></div>
     ${ps.extras.map((x) => `<div class="pline"><input class="num wide pname" data-bind="payExName" data-id="${x.id}" value="${esc(x.name)}" placeholder="Thanh toán thêm">${money('payExAmt', x.amount || null, '0', '', x.id)}<button class="iconbtn red" data-act="payExDel" data-id="${x.id}">${ic('trash')}</button></div>`).join('')}
     <button class="add" data-act="payExAdd">${ic('plus')}Thêm khoản thanh toán</button>
-    <div class="plab"><span>3. CÒN CẦN THANH TOÁN</span><span class="o">${fm(p.due)}</span></div>
-    <div class="pline"><div class="nm">Phần còn lại tiền xe<small class="${p.carManual ? 'o' : 'b'}">${p.carManual ? `Đã sửa tay · <a data-act="payCarAuto">Tự tính lại</a>` : 'Tự tính · bấm để sửa'}</small></div>${money('payCar', ps.car, fm(p.carAuto), p.carManual ? 'ed' : '')}</div>
-    <div class="pline"><div class="nm">Đăng ký, phụ kiện, dịch vụ<small class="b">Tự nhảy theo dòng trên</small></div><span class="pro auto">${fm(p.other)}</span></div>
+    <div class="plab"><span>3. CÒN CẦN THANH TOÁN</span><span class="o">${fm(p.shown)}</span></div>
+    <div class="pline"><div class="nm">Phần còn lại tiền xe<small class="${p.carManual ? 'o' : 'b'}">${p.carManual ? `Đã sửa tay (tự tính: ${fm(p.carAuto)}) · <a data-act="payCarAuto">Tự tính lại</a>` : 'Tự tính · bấm để sửa'}</small></div>${money('payCar', ps.car, fm(p.carAuto), p.carManual ? 'ed' : '')}</div>
+    <div class="pline"><div class="nm">Đăng ký, phụ kiện, dịch vụ<small class="${p.otherManual ? 'o' : 'b'}">${p.otherManual ? `Đã sửa tay (tự tính: ${fm(p.otherAuto)}) · <a data-act="payOtherAuto">Tự tính lại</a>` : 'Tự nhảy theo dòng trên · bấm để sửa'}</small></div>${money('payOther', ps.other, fm(p.otherAuto), p.otherManual ? 'ed' : '')}</div>
     ${p.bank ? `<div class="pline"><div class="nm">4. Ngân hàng giải ngân<small>Theo bảng trả góp bên dưới</small></div><span class="pro">${fm(p.bank)}</span></div>` : ''}
-    ${p.error ? `<div class="perr">${ic('warn')}${esc(p.error)}. Anh sửa lại mới xuất được ảnh.</div>` : `<div class="pline last"><span>Tổng các bước</span><b class="${total === r.total ? 'g' : 'o'}">${fm(total)} ${total === r.total ? '✓ khớp' : ''}</b></div>`}
+    ${p.error ? `<div class="perr">${ic('warn')}${esc(p.error)}. Anh sửa lại mới xuất được ảnh.</div>` : total === r.total ? `<div class="pline last"><span>Tổng các bước</span><b class="g">${fm(total)} ✓ khớp</b></div>` : `<div class="perr pmis"><b>${ic('warn')}Tổng các bước không khớp</b><br>Tổng các bước ${fm(total)}, tổng lăn bánh ${fm(r.total)}, <b>${total > r.total ? 'thừa' : 'thiếu'} ${fm(Math.abs(total - r.total))}</b>.<br><span class="m">Vẫn xuất ảnh được. Ô "Còn cần thanh toán" trên ảnh = tiền xe + đăng ký.</span></div>`}
   </div>`;
 }
 
@@ -307,7 +307,7 @@ function loanCard(qq, r) {
   const banks = d.banks;
   return `<div class="card paycard">
     <div class="g2l"><div><div class="sub2">Tỷ lệ vay</div>${L.manualAmount ? inUnit('loanRatio', '', '≈ ' + fnum(Math.round(L.ratio * 10) / 10), '%', 'disabled') : inUnit('loanRatio', qq.loan.ratio || '', DEFAULT_LOAN_RATIO, '%')}</div>
-    <div><div class="sub2">Hoặc số tiền vay</div><div class="inunit ${L.manualAmount ? 'on' : ''}"><input class="num" inputmode="numeric" data-bind="loanAmt" value="${qq.loan.amount ? fm(qq.loan.amount) : ''}" placeholder="${fm(L.amount)}">${qq.loan.amount ? `<button class="x" data-act="loanAmtClear">${ic('close')}</button>` : ''}</div></div></div>
+    <div><div class="sub2">Hoặc số tiền vay</div><div class="inunit ${L.manualAmount ? 'on' : ''}"><input class="num" inputmode="decimal" data-money data-bind="loanAmt" value="${qq.loan.amount ? fm(qq.loan.amount) : ''}" placeholder="${fm(L.amount)}">${qq.loan.amount ? `<button class="x" data-act="loanAmtClear">${ic('close')}</button>` : ''}</div></div></div>
     <div class="note">${L.manualAmount ? '<b style="color:#2563c9">Đang tính theo số tiền vay</b> · bấm ✕ để tính lại theo tỷ lệ' : `Tỷ lệ tính trên giá xe sau giảm (${fm(r.carPrice)})`}</div>
     <div class="sub2">Thời hạn vay</div><div style="width:48%">${inUnit('loanYears', qq.loan.years || '', DEFAULT_LOAN_YEARS, 'năm')}</div>
     <div class="sub2">Ngân hàng</div><div class="selwrap plain"><select data-bind="loanBank">${banks.map((bk) => `<option value="${bk.id}" ${bk.id === qq.loan.bankId ? 'selected' : ''}>${esc(bk.name)} · ${fnum(bk.promoRate)}% ${bk.promoMonths}th → ${fnum(bk.afterRate)}%</option>`).join('')}</select><span class="chev">${ic('chev')}</span></div>
@@ -340,7 +340,7 @@ function editItem(kind, id) {
     title: orig ? (isGift ? 'Sửa quà tặng' : 'Sửa dịch vụ') : isGift ? 'Thêm quà tặng' : 'Thêm dịch vụ',
     render: () => `<div class="card">
       <label class="field"><span>Tên (tiếng Việt)</span><input data-f="name" value="${esc(it.name)}"></label>
-      <label class="field"><span>Giá (để 0 = Tặng)</span><input data-f="price" inputmode="numeric" value="${fm(it.price)}"></label>
+      <label class="field"><span>Giá (để 0 = Tặng)</span><input data-f="price" inputmode="decimal" data-money value="${fm(it.price)}"></label>
       <label class="field" style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-f="defaultOn" ${it.defaultOn ? 'checked' : ''} style="width:auto"> <span style="margin:0">Tự tích khi tạo báo giá mới</span></label>
       ${isGift ? `<div class="field"><span>Chỉ áp dụng cho</span><div class="chips">${[['pickup', 'Bán tải'], ['car', 'Xe con'], ['van', 'Transit']].map(([t, n]) => `<label class="chip"><input type="checkbox" data-type="${t}" ${it.types.includes(t) ? 'checked' : ''}> ${n}</label>`).join('')}</div><div class="note">Không chọn = mọi xe.</div></div>` : ''}
       </div><div class="card"><div class="label">Bản dịch (để trống thì chỉ in tiếng Việt)</div>
@@ -505,7 +505,7 @@ function editCar(id) {
       ${v.colors.length > 1 ? `<div class="r2"><div class="seg">${v.colors.map((c, i) => `<button data-act="color" data-i="${i}" class="${(car.colorIdx || 0) === i ? 'on' : ''}">${esc(c.name)}<small>${ftr(c.price)}</small></button>`).join('')}</div></div>` : ''}</div>
       <div class="card"><div class="pol"><button data-act="pol" class="box ${car.usePolicy ? 'on' : ''}">${car.usePolicy ? ic('check') : ''}</button>
       <div class="t" data-act="pol"><b>Đúng chính sách</b><br><span>${pol ? `Giảm ${ftr(pol.discount)}` : 'Chưa có chính sách'}</span></div>
-      <input class="inp" inputmode="numeric" data-f="discount" value="${fm(disc)}" ${car.usePolicy ? 'disabled' : ''}></div></div>`;
+      <input class="inp" inputmode="decimal" data-money data-f="discount" value="${fm(disc)}" ${car.usePolicy ? 'disabled' : ''}></div></div>`;
   };
   const read = () => {
     const host = document.getElementById('sheet');
@@ -557,6 +557,8 @@ function bossOpts(numberText) {
     lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(),
     showValid: qq.showValid, validDays: qq.validDays, company: qq.company || DEFAULT_COMPANY,
     content: d.content, imageOf: (v) => store.imageOf(v),
+    pay: qq.payPlan ? payState(qq) : null,
+    loan: qq.loanOn ? { ...loanState(), bank: d.banks.find((b) => b.id === loanState().bankId) || d.banks[0] } : null,
   };
 }
 
@@ -770,6 +772,9 @@ function onAct(act, el) {
     case 'payCarAuto':
       payState(qq).car = null;
       break;
+    case 'payOtherAuto':
+      payState(qq).other = null;
+      break;
     case 'loanAmtClear':
       qq.loan.amount = null;
       break;
@@ -788,7 +793,7 @@ function onChange(bind, el) {
   const qq = q();
   const d = db();
   if (bind === 'version') {
-    const keep = { owner: qq.owner, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [], loan: qq.loan, pay: { ...payState(qq), car: null } };
+    const keep = { owner: qq.owner, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [], loan: qq.loan, pay: { ...payState(qq), car: null, other: null } };
     store.ui.quote = newQuote(el.value);
     Object.assign(store.ui.quote, keep);
   } else if (bind === 'discount') {
@@ -821,6 +826,8 @@ function onChange(bind, el) {
     if (x) x.amount = parseMoney(el.value);
   } else if (bind === 'payCar') {
     payState(qq).car = el.value.trim() === '' ? null : parseMoney(el.value);
+  } else if (bind === 'payOther') {
+    payState(qq).other = el.value.trim() === '' ? null : parseMoney(el.value);
   } else return;
   save();
   app.render();

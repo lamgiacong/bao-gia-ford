@@ -410,3 +410,19 @@ table.dt td:first-child input { text-align: left; }
 .paycard .g2l > div { min-width: 0; }
 .inunit .num { width: 100%; }
 .paper .prate .m .zs b { font-size: 11.5px; }
+/* PDF: bảng kế hoạch thanh toán & trả góp */
+.pdfpage table.cmp.pay tr.due td { background: #fff4ec; color: #9a3412; font-weight: 800; }
+.pdfpage table.cmp.pay tr.due td:not(:first-child) { color: #c2410c; }
+.pdfpage table.cmp.pay tr.due td .tri { color: #b4653a; }
+.pdfpage table.cmp.pay td.ok { color: #138a4b; font-weight: 600; }
+.pdfpage table.cmp.pay td.bk { color: #2a6cb0; font-weight: 600; }
+.pdfpage table.cmp.pay td.ind { padding-left: 30px; }
+.pdfpage table.cmp.pay td.rate { text-align: left; padding-left: 18px; color: #374151; white-space: normal; }
+.pdfpage table.cmp.pay .ptg { display: inline-block; font-size: 9px; font-weight: 700; border-radius: 8px; padding: 0 6px; margin-left: 4px; background: #e3f4ea; color: #138a4b; }
+.paycard .perr.pmis { display: block; font-weight: 500; line-height: 1.45; }
+.paycard .perr.pmis > b:first-child { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; }
+.paycard .perr.pmis .m { color: #6b7280; }
+/* phần mờ ".000.000" khi gõ tắt số tiền */
+.money-ghost { position: fixed; z-index: 50; display: none; pointer-events: none; color: #b8bec9; white-space: pre; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.prow .num.mdisc { width: 108px; text-align: right; }
+.money-ghost.below { font: 600 12px -apple-system, "SF Pro Text", Inter, sans-serif; color: #6b7280; background: #fff; border: 1px solid #e3e6ec; border-radius: 6px; padding: 2px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }

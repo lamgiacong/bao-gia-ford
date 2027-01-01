@@ -67,7 +67,7 @@ function renderCurrent() {
     for (const v of vs) {
       const p = currentPolicy(d, v.id);
       h += `<div class="prow"><div class="nm">${esc(v.name)}<small>${p ? `CS ${dm(p.date)}` : 'Chưa có'}</small></div>
-        <input class="num" inputmode="decimal" data-bind="manDiscount" data-id="${v.id}" value="${p ? String(p.discount / 1e6).replace('.', ',') : ''}" placeholder="tr" aria-label="Giảm (triệu)">
+        <input class="num mdisc" inputmode="decimal" data-money data-bind="manDiscount" data-id="${v.id}" value="${p && p.discount ? fm(p.discount) : ''}" placeholder="0" aria-label="Giảm giá">
         <input class="num" style="width:110px;text-align:left" data-bind="manTags" data-id="${v.id}" value="${esc(p ? (p.tags || []).join(', ') : '')}" placeholder="Quà">
       </div>`;
     }
@@ -87,7 +87,7 @@ function render() {
       <div class="btns"><button class="btn ghost" data-act="pasteClip">${ic('clipboard')}Dán</button><button class="btn" data-act="parse">${ic('refresh')}Đọc tin nhắn</button></div>
       <div class="note">App tự nhận tên xe, số tiền giảm, quà tặng. Xe không có trong tin nhắn giữ chính sách cũ. Dòng chưa nhận ra anh chọn xe một lần, lần sau app tự nhớ.</div></div>`;
   } else if (sub === 'current') {
-    h += `<div class="note" style="margin:0 2px 8px">Sửa trực tiếp: giảm (triệu) và quà (cách nhau dấu phẩy, ví dụ: KSC, BHTV, Lót thùng, PK 5tr). Thay đổi được lưu thành chính sách ngày hôm nay.</div>` + renderCurrent();
+    h += `<div class="note" style="margin:0 2px 8px">Sửa trực tiếp: giảm giá (gõ tắt 56 = 56.000.000) và quà (cách nhau dấu phẩy, ví dụ: KSC, BHTV, Lót thùng, PK 5tr). Thay đổi được lưu thành chính sách ngày hôm nay.</div>` + renderCurrent();
   } else if (sub === 'alias') {
     h += `<div class="card"><div class="label">${ic('car')}Tên xe viết tắt</div><div class="alias">${d.aliases.map(([a, b], i) => `<span><b>${esc(a)}</b> = ${esc(b)}<button class="iconbtn" data-act="delAlias" data-k="aliases" data-i="${i}">${ic('close')}</button></span>`).join('')}</div>
       <div class="r2"><input class="num wide" id="aA" placeholder="Viết tắt (vd: terri)"><input class="num wide" id="aB" placeholder="Đầy đủ (vd: territory)"><button class="btn sm" style="flex:none" data-act="addAlias" data-k="aliases">${ic('plus')}</button></div></div>
@@ -240,7 +240,7 @@ function onChange(bind, el) {
     const item = { discount: cur.discount, tags: [...(cur.tags || [])] };
     if (bind === 'manDiscount') {
       const t = el.value.trim();
-      item.discount = t ? (/[.]\d{3}/.test(t) ? parseMoney(t) : Math.round(Number(t.replace(',', '.')) * 1e6)) : 0;
+      item.discount = t ? parseMoney(t) : 0;
     } else item.tags = el.value.split(',').map((s) => s.trim()).filter(Boolean);
     upsertPolicy(todayISO(), { [id]: item });
     store.save();

@@ -1,7 +1,7 @@
 // Báo giá trình sếp: mẫu A4 dọc, nhiều xe, song ngữ, xuất PDF.
 import { fm, esc, dmy, addDays, fnum } from './util.js';
 import { tr, trItem, trText } from './i18n.js';
-import { versionLabel, lineOf } from './calc.js';
+import { versionLabel, lineOf, resolveLoan, loanSchedule, payPlan } from './calc.js';
 import { jpegPagesToPdf } from './pdf.js';
 
 export const PAGE_W = 794; // A4 ở 96 dpi
@@ -127,14 +127,21 @@ export function bossBlocks(db, cars, opts) {
   if (cols.some((r) => r.version.type === 'van')) cond.push(inline(t(q0.biz ? 'biz' : 'nonBiz')));
   blocks.push(`${h2(2, 's2')}<table class="cmp">${tb}</table><div class="cond">${cond.join(' · ')}. ${inline(t('estNote'))}</div>`);
 
-  // ---- 3. điều khoản ----
+  // ---- 3. kế hoạch thanh toán & trả góp (nếu bật) ----
+  let sec = 3;
+  const payRows = payBlock(cols, { ...opts, db }, t, used);
+  if (payRows) {
+    blocks.push(`${h2(sec++, 'sPay')}${payRows}`);
+  }
+
+  // ---- điều khoản ----
   const list = (items) => `<ul>${items.map((x) => `<li>${lbl(x)}</li>`).join('')}</ul>`;
   const notes = (c.notes || []).map((x) => trText(x, L)).filter((x) => x.vi);
   if (opts.showValid) notes.push(t('validLine', { d: validDate }));
   const warranty = (c.warranty || []).map((x) => trText(x, L)).filter((x) => x.vi);
   const perks = (c.perks || []).map((x) => trText(x, L)).filter((x) => x.vi);
   const box = (key, items) => (items.length ? `<div class="bx"><h3>${lbl(t(key))}</h3>${list(items)}</div>` : '');
-  blocks.push(`${h2(3, 's3')}<div class="cols"><div>${box('notes', notes)}</div><div>${box('warranty', warranty)}${box('perks', perks)}</div></div>`);
+  blocks.push(`${h2(sec, 's3')}<div class="cols"><div>${box('notes', notes)}</div><div>${box('warranty', warranty)}${box('perks', perks)}</div></div>`);
 
   // ---- liên hệ, ký ----
   const ct = c.contact || {};
@@ -260,4 +267,62 @@ export async function pagesToPdf(pageEls, scale = 2.5) {
   } finally {
     host.remove();
   }
+}
+
+// Bảng kế hoạch thanh toán & trả góp: mỗi xe một cột, dùng chung cọc, khoản thêm, tỷ lệ/thời hạn vay
+function payBlock(cols, opts, t, used) {
+  const L = opts.lang || 'vi';
+  const lblI = (x) => `${esc(x.vi)}${x.sub ? ` <span class="tri">${esc(x.sub)}</span>` : ''}`;
+  if (!opts.pay && !opts.loan) return '';
+  const bank = opts.loan && opts.loan.bank;
+  const data = cols.map((r) => {
+    const ln = opts.loan ? resolveLoan(r.carPrice, opts.loan) : null;
+    const sc = ln && bank ? loanSchedule({ principal: ln.amount, months: ln.years * 12, promoRate: bank.promoRate, promoMonths: bank.promoMonths, afterRate: bank.afterRate }) : null;
+    const p = opts.pay ? payPlan(r, ln ? ln.amount : 0, { ...opts.pay, car: null, other: null }) : null;
+    return { r, ln, sc, p };
+  });
+  const cell = (v, cls = '') => `<td${cls ? ` class="${cls}"` : ''}>${v}</td>`;
+  const cells = (fn, cls) => data.map((x) => cell(fn(x), cls)).join('');
+  const row = (label, fn, cls = '', trCls = '') => `<tr${trCls ? ` class="${trCls}"` : ''}><td>${label}</td>${cells(fn, cls)}</tr>`;
+  const blank = data.map(() => '<td></td>').join('');
+  let tb = `<colgroup><col class="c0">${cols.map(() => '<col>').join('')}</colgroup><tr><th>${lblI(t('item'))}</th>${cols.map((r) => `<th>${esc(versionLabel(opts.db, r.version))}${r.premiumColor ? ' · ' + esc(r.color.name) : ''}</th>`).join('')}</tr>`;
+  const tot = t('total');
+  tb += `<tr class="g"><td>${esc(tot.vi)} (${used.join(' + ')})${tot.sub ? ` <span class="tri">${esc(tot.sub)}</span>` : ''}</td>${cells((x) => fm(x.r.total))}</tr>`;
+  const ratioTxt = (x) => (x.ln.manualAmount ? null : fnum(Math.round(x.ln.ratio * 10) / 10));
+  const sameRatio = data.every((x) => x.ln && ratioTxt(x) && ratioTxt(x) === ratioTxt(data[0]));
+  const bankLabel = () => (sameRatio ? t('bBank', { n: ratioTxt(data[0]) }) : t('bBankAmt'));
+  let n = 0;
+  if (opts.pay) {
+    const p0 = data[0].p;
+    const paidTag = `<span class="ptg ok">${esc(t('pPaid').vi)}</span>`;
+    if (data.some((x) => x.p.deposit)) tb += row(`${++n}. ${lblI(t('pDeposit'))}${p0.depositPaid ? ' ' + paidTag : ''}`, (x) => fm(x.p.deposit), p0.depositPaid ? 'ok' : '');
+    if (p0.extras.length) {
+      tb += row(`${++n}. ${lblI(t('pExtra'))} ${paidTag}`, (x) => fm(x.p.extraSum), 'ok');
+      if (p0.extras.length > 1) p0.extras.forEach((e) => (tb += `<tr><td class="ind">• ${esc(e.name || 'Thanh toán thêm')}</td>${data.map(() => cell(fm(e.amount))).join('')}</tr>`));
+    }
+    const rest = used.slice(1).join(' + ');
+    const bcd = data.every((x) => x.p.otherIsBCD);
+    const otherT = bcd ? { vi: t('payOther').vi.replace('B + C + D', rest), sub: t('payOther').sub.replace('B + C + D', rest) } : t('pOtherRest');
+    tb += row(`${++n}. ${lblI(t('pDue'))}`, (x) => fm(x.p.due), '', 'due');
+    tb += `<tr><td class="ind">• ${lblI(t('pCar'))}</td>${cells((x) => fm(x.p.car))}</tr>`;
+    tb += `<tr><td class="ind">• ${lblI(otherT)}</td>${cells((x) => fm(x.p.other))}</tr>`;
+    if (opts.loan) tb += row(`${++n}. ${lblI(bankLabel())}`, (x) => fm(x.p.bank), 'bk');
+  }
+  if (opts.loan && data[0].ln) {
+    const y = data[0].ln.years;
+    const h = t('bLoanSec', { n: y, m: y * 12 });
+    tb += `<tr class="g"><td>${lblI(h)}</td>${blank}</tr>`;
+    if (!opts.pay) tb += row(lblI(bankLabel()), (x) => fm(x.ln.amount), 'bk');
+    tb += row(lblI(t('bPrep')), (x) => fm(x.r.total - x.ln.amount));
+    if (bank && (bank.promoRate || bank.afterRate)) {
+      const two = bank.promoMonths > 0 && bank.promoMonths < y * 12 && bank.promoRate !== bank.afterRate;
+      const rv = two ? t('rateVal', { a: fnum(bank.promoRate), b: fnum(bank.afterRate), m: bank.promoMonths }) : t('lPerYear', { a: fnum(bank.promoMonths >= y * 12 ? bank.promoRate : bank.afterRate || bank.promoRate) });
+      tb += `<tr><td colspan="${cols.length + 1}" class="rate">${esc(t('rate').vi)}: <b>${esc(rv.vi)}</b>${rv.sub ? ` <span class="tri">${esc(t('rate').sub)}: ${esc(rv.sub)}</span>` : ''}</td></tr>`;
+      tb += row(lblI(t('firstPay')), (x) => fm(x.sc.first));
+      if (two) tb += row(lblI(t('bAfter', { n: bank.promoMonths + 1 })), (x) => fm(x.sc.afterPromo));
+      tb += row(lblI(t('bLast')), (x) => fm(x.sc.last));
+    }
+  }
+  const note = opts.loan ? `<div class="cond">${esc(t('loanNote').vi)}${t('loanNote').sub ? ' / ' + esc(t('loanNote').sub) : ''}</div>` : '';
+  return `<table class="cmp pay">${tb}</table>${note}`;
 }

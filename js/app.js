@@ -6,6 +6,7 @@ import policy from './ui-policy.js';
 import loan from './ui-loan.js';
 import data, { promptBackup } from './ui-data.js';
 import history from './ui-history.js';
+import { initMoneyInputs } from './money-input.js';
 
 const VIEWS = { quote, policy, loan, data, history };
 const TABS = [
@@ -96,6 +97,7 @@ function init() {
     if (e.target.matches('input[inputmode="numeric"], input[inputmode="decimal"]')) setTimeout(() => e.target.select && e.target.select(), 0);
   });
 
+  initMoneyInputs();
   for (const v of Object.values(VIEWS)) if (v.init) v.init(app);
   app.render();
   if (store.backupPrompt()) setTimeout(promptBackup, 600);

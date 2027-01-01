@@ -62,7 +62,9 @@ export function parseMoney(s) {
   const tr = /(tr|trieu|triệu|m)$/.test(t);
   t = t.replace(/(tr|trieu|triệu|m|đ|d|vnd)$/g, '');
   let n;
+  const dec = t.match(/^(\d{1,4})([.,])(\d{0,3})$/);
   if (tr) n = Number(t.replace(',', '.')) * 1e6;
+  else if (dec && !(dec[2] === '.' && dec[3].length === 3)) n = Number(dec[1] + '.' + (dec[3] || '0')) * 1e6; // "56,5" = 56,5 triệu
   else {
     n = Number(t.replace(/[.,]/g, ''));
     if (n > 0 && n < 10000) n *= 1e6; // gõ "80" hiểu là 80 triệu
