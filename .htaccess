@@ -2,9 +2,10 @@
 # Không cho Google lập chỉ mục app
 <IfModule mod_headers.c>
   Header set X-Robots-Tag "noindex, nofollow"
-  # Luôn tải bản mới nhất của các file điều khiển cập nhật
-  <FilesMatch "^(sw\.js|index\.html|manifest\.webmanifest)$">
+  # Các file của app: luôn hỏi lại máy chủ (file không đổi thì máy chủ trả 304, rất nhanh)
+  <FilesMatch "\.(html|js|mjs|css|webmanifest|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
+    Header unset Expires
   </FilesMatch>
 </IfModule>
 <IfModule mod_mime.c>
