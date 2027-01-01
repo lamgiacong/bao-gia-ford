@@ -22,6 +22,13 @@ export function liveFormat(raw, deleting) {
 }
 
 let ghost = null;
+// Đặt phần mờ theo toạ độ màn hình, quy đổi về khung chứa ô nhập (không phụ thuộc bàn phím iPhone dời trang)
+function setPos(x, y) {
+  const host = ghost.parentElement;
+  const hr = host.getBoundingClientRect();
+  ghost.style.left = x - hr.left - host.clientLeft + host.scrollLeft + 'px';
+  ghost.style.top = y - hr.top - host.clientTop + host.scrollTop + 'px';
+}
 let cur = null;
 const canvas = document.createElement('canvas');
 
@@ -56,8 +63,7 @@ function place() {
     ghost.textContent = '= ' + fm(parseMoney(el.value));
     ghost.classList.add('below');
     ghost.style.font = '';
-    ghost.style.left = r.right - ghost.offsetWidth + 'px';
-    ghost.style.top = r.bottom + 3 + 'px';
+    setPos(r.right - ghost.offsetWidth, r.bottom + 3);
     return;
   }
   let left;
@@ -67,8 +73,7 @@ function place() {
   } else {
     left = Math.min(r.left + bl + pl + tw + 1, r.right - br - w);
   }
-  ghost.style.left = left + 'px';
-  ghost.style.top = r.top + r.height / 2 - ghost.offsetHeight / 2 + 'px';
+  setPos(left, r.top + r.height / 2 - ghost.offsetHeight / 2);
 }
 
 function clear() {
@@ -80,11 +85,14 @@ function clear() {
 export function initMoneyInputs() {
   ghost = document.createElement('span');
   ghost.className = 'money-ghost';
-  document.body.appendChild(ghost);
+
   document.addEventListener('focusin', (e) => {
     const el = e.target;
     if (!el.matches || !el.matches('input[data-money]')) return;
     cur = el;
+    const host = el.parentElement;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.appendChild(ghost);
     el.style.paddingRight = '';
     el.dataset.pr = parseFloat(getComputedStyle(el).paddingRight) || 0;
     place();

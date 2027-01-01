@@ -423,6 +423,6 @@ table.dt td:first-child input { text-align: left; }
 .paycard .perr.pmis > b:first-child { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; }
 .paycard .perr.pmis .m { color: #6b7280; }
 /* phần mờ ".000.000" khi gõ tắt số tiền */
-.money-ghost { position: fixed; z-index: 50; display: none; pointer-events: none; color: #b8bec9; white-space: pre; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.money-ghost { position: absolute; z-index: 50; display: none; pointer-events: none; color: #b8bec9; white-space: pre; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .prow .num.mdisc { width: 108px; text-align: right; }
 .money-ghost.below { font: 600 12px -apple-system, "SF Pro Text", Inter, sans-serif; color: #6b7280; background: #fff; border: 1px solid #e3e6ec; border-radius: 6px; padding: 2px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }

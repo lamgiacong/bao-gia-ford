@@ -98,6 +98,14 @@ function init() {
   });
 
   initMoneyInputs();
+  // iPhone: bàn phím đóng lại mà trang vẫn bị đẩy lên (chân trang cao, trống phía dưới) -> kéo về đúng chỗ
+  const resetScroll = () => {
+    const a = document.activeElement;
+    if (a && a.matches && a.matches('input, textarea, select')) return;
+    if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) window.scrollTo(0, 0);
+  };
+  document.addEventListener('focusout', () => setTimeout(resetScroll, 80));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(resetScroll, 80));
   for (const v of Object.values(VIEWS)) if (v.init) v.init(app);
   app.render();
   if (store.backupPrompt()) setTimeout(promptBackup, 600);
