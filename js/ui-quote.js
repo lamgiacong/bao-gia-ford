@@ -747,10 +747,13 @@ function onAct(act, el) {
       if (k === 'owner' && val === 'company' && v.type === 'van') qq.biz = qq.biz; // giữ nguyên
       break;
     }
-    case 'usePolicy':
+    case 'usePolicy': {
+      // tích lại Đúng chính sách: chỉ lấy số tiền giảm, quà giữ nguyên như anh đang chọn
       qq.usePolicy = !qq.usePolicy;
-      if (qq.usePolicy) applyPolicy(qq);
+      const pol = currentPolicy(db(), qq.versionId);
+      if (qq.usePolicy) qq.discount = pol ? pol.discount : 0;
       break;
+    }
     case 'acc':
       store.ui.openAcc = store.ui.openAcc === el.dataset.id ? null : el.dataset.id;
       break;

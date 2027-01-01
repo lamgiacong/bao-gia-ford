@@ -111,7 +111,14 @@ export function initMoneyInputs() {
   document.addEventListener('focusout', (e) => {
     if (e.target === cur) clear();
     const el = e.target;
-    if (el.dataset && el.dataset.full && el.value === el.dataset.full) el.value = el.dataset.short;
+    if (!el.matches || !el.matches('input[data-money]')) return;
+    // bấm Xong trên bàn phím: hiện ngay đủ số (60 -> 60.000.000) trước khi bấm Lưu
+    const v = el.value.trim();
+    if (v && (ghostFor(v) || /^[\d.]+$/.test(v))) {
+      const n = parseMoney(v);
+      if (Number.isFinite(n)) el.value = fm(n);
+    }
+    if (el.dataset.full && el.value === el.dataset.full) el.value = el.dataset.short;
   });
   // app vẽ lại ngay khi đổi số (ô cũ bị thay, không có focusout): ẩn phần mờ trước
   document.addEventListener('change', (e) => { if (e.target === cur) clear(); }, true);
