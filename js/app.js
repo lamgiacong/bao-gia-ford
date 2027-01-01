@@ -98,6 +98,24 @@ function init() {
   });
 
   initMoneyInputs();
+  // iPhone (app ngoài màn hình chính): khung hiển thị ngắn hơn màn hình, chân trang bị hở phía dưới.
+  // Đo chiều cao thật của màn hình và kéo khung app xuống sát đáy.
+  const fitFull = () => {
+    const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!standalone) return;
+    const vv = window.visualViewport;
+    if (vv && vv.height < window.innerHeight - 80) return; // đang mở bàn phím: giữ nguyên
+    const portrait = window.innerHeight >= window.innerWidth;
+    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const gap = full - window.innerHeight;
+    if (gap > 0 && gap < 160) {
+      document.documentElement.style.setProperty('--fullh', full + 'px');
+      document.documentElement.classList.add('fullh');
+    } else document.documentElement.classList.remove('fullh');
+  };
+  fitFull();
+  window.addEventListener('resize', () => setTimeout(fitFull, 100));
+  window.addEventListener('orientationchange', () => setTimeout(fitFull, 300));
   // iPhone: bàn phím đóng lại mà trang vẫn bị đẩy lên (chân trang cao, trống phía dưới) -> kéo về đúng chỗ
   const resetScroll = () => {
     const a = document.activeElement;

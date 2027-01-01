@@ -37,9 +37,9 @@ function newQuote(versionId) {
     dealer: prev.dealer || 'bn',
     validDays: prev.validDays ?? 3,
     showValid: prev.showValid ?? true,
-    payPlan: prev.payPlan ?? false,
-    loanOn: prev.loanOn ?? false,
-    boss: prev.boss ?? false,
+    payPlan: false,
+    loanOn: false,
+    boss: false,
     company: DEFAULT_COMPANY,
     extraCars: [], // xe thêm vào báo giá trình sếp: { id, versionId, colorIdx, usePolicy, discount }
     loan: { ratio: null, amount: null, years: null, bankId: (prev.loan && prev.loan.bankId) || (d.banks[0] && d.banks[0].id) },
@@ -48,7 +48,9 @@ function newQuote(versionId) {
   };
   resetGifts(q);
   for (const s of d.services) q.serviceOn[s.id] = s.defaultOn;
-  applyPolicy(q);
+  // xe mới: đúng chính sách chỉ lấy số tiền giảm; quà chỉ tích những mục cài "Tự tích khi tạo báo giá mới"
+  const pol = currentPolicy(d, v.id);
+  if (pol) q.discount = pol.discount;
   return q;
 }
 
@@ -860,7 +862,7 @@ function onChange(bind, el) {
       store.ui.quote = nq;
     } else {
       // Về mặc định: đúng chính sách, đường bộ/TNDS 1 năm, thân vỏ ẩn, đã nộp cọc, vay 80% 7 năm
-      const keep = { owner: qq.owner, biz: qq.biz, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [] };
+      const keep = { owner: qq.owner, biz: qq.biz, provinceId: qq.provinceId, company: qq.company };
       store.ui.quote = newQuote(el.value);
       Object.assign(store.ui.quote, keep);
     }
