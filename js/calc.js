@@ -137,3 +137,47 @@ export function currentPolicy(db, versionId) {
   }
   return null;
 }
+
+// ---------- Kế hoạch thanh toán & trả góp trên báo giá ----------
+export const DEFAULT_DEPOSIT = 20_000_000;
+export const DEFAULT_LOAN_RATIO = 80;
+export const DEFAULT_LOAN_YEARS = 7;
+
+// loan: { ratio, amount, years } (null = dùng mặc định / tự tính)
+export function resolveLoan(carPrice, loan = {}) {
+  const years = loan.years || DEFAULT_LOAN_YEARS;
+  if (loan.amount) {
+    const amount = Math.min(loan.amount, carPrice);
+    return { amount, years, manualAmount: true, ratio: carPrice ? (amount / carPrice) * 100 : 0 };
+  }
+  const ratio = loan.ratio || DEFAULT_LOAN_RATIO;
+  return { amount: loanAmount(carPrice, ratio / 100), years, manualAmount: false, ratio };
+}
+
+/**
+ * Chia tổng lăn bánh theo thứ tự: 1 đặt cọc → 2 các khoản thanh toán thêm → 3 còn cần thanh toán
+ * (phần còn lại tiền xe + đăng ký, phụ kiện, dịch vụ) → 4 ngân hàng giải ngân.
+ * pay: { deposit, depositPaid, extras: [{ name, amount }], car } (deposit/car null = tự tính)
+ */
+export function payPlan(r, bank, pay = {}) {
+  const deposit = pay.deposit ?? DEFAULT_DEPOSIT;
+  const extras = (pay.extras || []).filter((x) => x.amount > 0);
+  const extraSum = extras.reduce((s, x) => s + x.amount, 0);
+  const due = r.total - bank - deposit - extraSum;
+  const carAuto = Math.max(0, Math.min(due, r.A - bank - deposit - extraSum));
+  const carManual = pay.car != null;
+  const car = carManual ? pay.car : carAuto;
+  const other = due - car;
+  const paid = (pay.depositPaid ? deposit : 0) + extraSum;
+  let error = '';
+  if (due < 0) error = `Tiền cọc và các khoản đã thanh toán vượt số khách phải trả ${fmv(-due)}`;
+  else if (other < 0) error = `Phần còn lại tiền xe vượt số còn cần thanh toán ${fmv(-other)}`;
+  return {
+    deposit, depositPaid: !!pay.depositPaid, extras, extraSum, bank, due, carAuto, car, carManual, other,
+    otherIsBCD: other === r.total - r.A, paid, customer: r.total - bank, error,
+  };
+}
+
+function fmv(n) {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}

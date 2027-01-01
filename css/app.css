@@ -327,3 +327,85 @@ table.dt td:first-child input { text-align: left; }
 .zoombar small { color: #8a919e; font-size: 11.5px; line-height: 1.25; }
 .pdf-preview.zoomed { align-items: flex-start; width: max-content; }
 .pdf-preview { touch-action: pan-x pan-y; }
+/* Kế hoạch thanh toán & trả góp trên ảnh báo giá */
+.paper .psec { display: flex; align-items: center; gap: 8px; background: #eef2f8; color: #0b2d5b; font-weight: 800; font-size: 14.5px; padding: 7px 8px; margin-top: 14px; border-radius: 4px; }
+.paper .psec svg { width: 18px; height: 18px; flex: none; }
+.paper .psec .zh { color: #45618f; }
+.paper .pbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 12px 0 6px; background: #eef0f4; }
+.paper .pbar i { display: block; height: 100%; }
+.paper .plegend { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 12px; color: #4b5260; }
+.paper .plegend span { display: flex; align-items: center; gap: 5px; }
+.paper .plegend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.paper .pst { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid #eceef2; align-items: start; }
+.paper .pst:last-child { border-bottom: 0; }
+.paper .pdot { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800; border: 2px solid #0b2d5b; color: #0b2d5b; background: #fff; }
+.paper .pdot.ok { background: #138a4b; border-color: #138a4b; color: #fff; }
+.paper .pdot.bk { border-color: #3b82c4; color: #3b82c4; }
+.paper .pdot.due { border-color: #c2410c; color: #c2410c; }
+.paper .ptt { font-weight: 600; }
+.paper .pv { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.paper .ptag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; margin-top: 3px; }
+.paper .ptag.ok { background: #e3f4ea; color: #138a4b; }
+.paper .ptag.no { background: #fdeee6; color: #c2410c; }
+.paper .ptag.bk { background: #e6f0fa; color: #2a6cb0; }
+.paper .pdue-row { grid-template-columns: 30px 1fr; }
+.paper .pdue { background: #fff4ec; border: 1px solid #f6cfb2; border-radius: 8px; padding: 8px 10px 6px; }
+.paper .pdue .ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.paper .pdue .ph span { font-weight: 800; color: #9a3412; }
+.paper .pdue .ph b { font-size: 18px; color: #c2410c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paper .psub { margin-top: 4px; }
+.paper .pdue .psub { border-top: 1px dashed #f0b98f; margin-top: 6px; padding-top: 2px; }
+.paper .psub .prw { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 3px 0; color: #374151; }
+.paper .psub .prw span { flex: 1; }
+.paper .psub .prw b { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.paper .ptiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+.paper .ptile { border: 1px solid #dfe3ea; border-radius: 8px; padding: 8px 6px; text-align: center; }
+.paper .ptile small { display: block; font-size: 11.5px; color: #6b7280; font-weight: 600; }
+.paper .ptile b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; margin: 1px 0; }
+.paper .ptile em { display: block; font-style: normal; font-size: 11.5px; color: #4b5260; }
+.paper .zs { display: block; font-size: 11px; color: #6b7280; font-weight: 500; }
+.paper .prate { display: grid; grid-template-columns: 1fr 1.6fr; margin-top: 10px; border-radius: 8px; overflow: hidden; border: 1px solid #dfe3ea; }
+.paper .prate > div { padding: 9px 10px; }
+.paper .prate .p1 { background: #e3f4ea; }
+.paper .prate .p2 { background: #f3f5f9; border-left: 1px dashed #b9c0cc; }
+.paper .prate small { display: block; font-size: 11.5px; color: #4b5260; font-weight: 600; }
+.paper .prate .pct { font-size: 17px; font-weight: 800; color: #0b2d5b; }
+.paper .prate .m { font-size: 12.5px; color: #4b5260; margin-top: 3px; }
+.paper .prate .m b { color: #1c1f26; font-size: 14px; font-variant-numeric: tabular-nums; }
+.paper-img { display: block; width: 100%; height: auto; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+/* nhập kế hoạch thanh toán / trả góp */
+.paycard { background: #f4f6fb; margin: 6px 0 0; }
+.paycard .pline { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #e6e9f0; }
+.paycard .pline.last { border-bottom: 0; justify-content: space-between; font-size: 14px; }
+.paycard .pline .nm { flex: 1; font-size: 15px; }
+.paycard .pline .nm small { display: block; color: #8a919e; font-size: 12px; }
+.paycard small.o, .paycard .o { color: #c2410c !important; }
+.paycard small.b { color: #2563c9 !important; }
+.paycard .g { color: #138a4b; }
+.paycard a { color: #2563c9; font-weight: 700; text-decoration: underline; }
+.paycard .num.pin { width: 132px; font-size: 15px; padding: 7px 9px; }
+.paycard .num.pin.ed { border-color: #f0a35e; background: #fff8f1; }
+.paycard .num.pname { flex: 1; font-size: 14px; padding: 7px 9px; }
+.paycard .pro { min-width: 132px; text-align: right; font-weight: 700; padding: 7px 9px; color: #4b5260; font-variant-numeric: tabular-nums; }
+.paycard .pro.auto { background: #eef5ff; border: 1px solid #9fc0ea; border-radius: 8px; color: #1c1f26; }
+.paycard .plab { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #5b6270; letter-spacing: .3px; margin: 12px 0 2px; }
+.paycard .add { margin-top: 8px; }
+.paycard .perr { display: flex; gap: 6px; align-items: flex-start; color: #b42318; background: #fdecec; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-weight: 600; margin-top: 8px; }
+.paycard .perr svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.paycard .g2l { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; }
+.paycard .sub2 { margin-top: 8px; }
+.inunit { display: flex; align-items: center; border: 1px solid #d5d9e2; border-radius: 9px; background: #fff; padding: 0 10px 0 0; }
+.inunit.on { border-color: #2563c9; }
+.inunit.dis { background: #eceef3; }
+.inunit .num { border: 0; background: transparent; flex: 1; min-width: 0; width: auto; text-align: left; font-size: 16px; padding: 9px 10px; font-weight: 700; }
+.inunit .num::placeholder { color: #b3b9c4; font-weight: 600; }
+.inunit span { color: #8a919e; font-weight: 600; font-size: 14px; }
+.inunit .x { border: 0; background: none; color: #c0392b; padding: 4px; display: flex; }
+.inunit .x svg { width: 16px; height: 16px; }
+.paycard .num.pin::placeholder { color: #b3b9c4; }
+.pres { margin-top: 10px; background: #e7ecf5; border-radius: 9px; padding: 8px 12px; font-size: 14px; }
+.pres div { display: flex; justify-content: space-between; padding: 2px 0; }
+.pres b { font-variant-numeric: tabular-nums; }
+.paycard .g2l > div { min-width: 0; }
+.inunit .num { width: 100%; }
+.paper .prate .m .zs b { font-size: 11.5px; }

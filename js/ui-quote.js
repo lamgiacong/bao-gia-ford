@@ -1,7 +1,7 @@
 // Màn hình Báo giá nhanh.
 import { store } from './store.js';
 import { ic, fm, ftr, esc, parseMoney, pct, parsePct, fnum, dm, dmy, todayISO, uid, toast } from './util.js';
-import { computeQuote, findVersion, versionLabel, currentPolicy, defaultBodyRate, loanAmount, loanSchedule, bodyYear } from './calc.js';
+import { computeQuote, findVersion, versionLabel, currentPolicy, defaultBodyRate, loanSchedule, bodyYear, resolveLoan, payPlan, DEFAULT_DEPOSIT, DEFAULT_LOAN_RATIO, DEFAULT_LOAN_YEARS } from './calc.js';
 import { LANGS } from './i18n.js';
 import { renderQuote } from './quote-render.js';
 import { renderBlob, shareBlob } from './export.js';
@@ -42,7 +42,8 @@ function newQuote(versionId) {
     boss: prev.boss ?? false,
     company: DEFAULT_COMPANY,
     extraCars: [], // xe thêm vào báo giá trình sếp: { id, versionId, colorIdx, usePolicy, discount }
-    loan: prev.loan || { ratio: 70, years: 5, bankId: d.banks[0] && d.banks[0].id },
+    loan: { ratio: null, amount: null, years: null, bankId: (prev.loan && prev.loan.bankId) || (d.banks[0] && d.banks[0].id) },
+    pay: { deposit: null, depositPaid: false, extras: [], car: null },
   };
   resetGifts(q);
   for (const s of d.services) q.serviceOn[s.id] = s.defaultOn;
@@ -143,9 +144,20 @@ function loanInfo(qq, r) {
   if (!qq.loanOn) return null;
   const bank = db().banks.find((b) => b.id === qq.loan.bankId) || db().banks[0];
   if (!bank) return null;
-  const amount = loanAmount(r.carPrice, qq.loan.ratio / 100);
-  const s = loanSchedule({ principal: amount, months: qq.loan.years * 12, promoRate: bank.promoRate, promoMonths: bank.promoMonths, afterRate: bank.afterRate });
-  return { ratio: qq.loan.ratio, amount, years: qq.loan.years, promoRate: bank.promoRate, promoMonths: bank.promoMonths, afterRate: bank.afterRate, first: s.first, afterPromo: s.afterPromo, bank };
+  const L = resolveLoan(r.carPrice, qq.loan);
+  const s = loanSchedule({ principal: L.amount, months: L.years * 12, promoRate: bank.promoRate, promoMonths: bank.promoMonths, afterRate: bank.afterRate });
+  return { ...L, promoRate: bank.promoRate, promoMonths: bank.promoMonths, afterRate: bank.afterRate, first: s.first, afterPromo: s.afterPromo, last: s.last, bank };
+}
+
+function payState(qq) {
+  if (!qq.pay) qq.pay = { deposit: null, depositPaid: false, extras: [], car: null };
+  return qq.pay;
+}
+
+function payInfo(qq, r) {
+  if (!qq.payPlan || qq.boss) return null;
+  const li = loanInfo(qq, r);
+  return payPlan(r, li ? li.amount : 0, payState(qq));
 }
 
 const seg = (bind, items, cur) =>
@@ -252,19 +264,47 @@ function render() {
         ${cars.length < MAX_CARS ? `<button class="add" data-act="editCar">${ic('plus')}Thêm xe khác vào báo giá</button>` : `<div class="note">Tối đa ${MAX_CARS} xe trong một báo giá.</div>`}
         <div class="note">Các xe dùng chung lựa chọn ở trên: cá nhân/công ty, tỉnh, quà đã tích, thân vỏ, phí, dịch vụ, ngôn ngữ.</div></div>`;
     }
-    if (qq.loanOn && !qq.boss) {
-      const banks = d.banks;
-      const li = loanInfo(qq, r);
-      b += `<div class="card" style="background:#f4f6fb;margin:4px 0 0">
-        <div class="sub2" style="margin-top:0">Tỷ lệ vay (trên giá xe sau giảm)</div>${seg('loanRatio', [[60, '60%'], [70, '70%'], [80, '80%']], qq.loan.ratio)}
-        <div class="sub2">Thời hạn</div>${seg('loanYears', [3, 4, 5, 6, 7].map((y) => [y, y + ' năm']), qq.loan.years)}
-        <div class="sub2">Ngân hàng</div><div class="selwrap plain"><select data-bind="loanBank">${banks.map((bk) => `<option value="${bk.id}" ${bk.id === qq.loan.bankId ? 'selected' : ''}>${esc(bk.name)} · ${fnum(bk.promoRate)}% ${bk.promoMonths}th → ${fnum(bk.afterRate)}%</option>`).join('')}</select><span class="chev">${ic('chev')}</span></div>
-        ${li && li.promoRate ? `<div class="note">Vay ${fm(li.amount)} · tháng đầu ${fm(li.first)}</div>` : `<div class="note" style="color:#a86b00">Anh nhập lãi suất ngân hàng ở tab Trả góp.</div>`}
-      </div>`;
-    }
+    if (qq.payPlan && !qq.boss) b += payCard(qq, r);
+    if (qq.loanOn && !qq.boss) b += loanCard(qq, r);
     return b;
   });
   return h;
+}
+
+const inUnit = (bind, val, ph, unit, extra = '') => `<div class="inunit ${extra.includes('disabled') ? 'dis' : ''}"><input class="num" inputmode="decimal" data-bind="${bind}" value="${val}" placeholder="${ph}" ${extra}><span>${unit}</span></div>`;
+
+function payCard(qq, r) {
+  const p = payInfo(qq, r);
+  const ps = payState(qq);
+  const money = (bind, val, ph, cls = '', id = '') => `<input class="num pin ${cls}" inputmode="numeric" data-bind="${bind}" ${id ? `data-id="${id}"` : ''} value="${val == null ? '' : fm(val)}" placeholder="${ph}">`;
+  const total = p.deposit + p.extraSum + p.car + p.other + p.bank;
+  return `<div class="card paycard">
+    <div class="pline"><div class="nm">1. Đặt cọc ký hợp đồng<small>Mặc định ${fm(DEFAULT_DEPOSIT)}</small></div>${money('payDeposit', ps.deposit, fm(DEFAULT_DEPOSIT))}</div>
+    <div class="pline"><div class="nm" style="font-size:14px">Khách đã nộp tiền cọc</div>${toggle('payDepPaid', ps.depositPaid)}</div>
+    <div class="plab"><span>2. CÁC KHOẢN THANH TOÁN THÊM</span><span class="g">${p.extraSum ? fm(p.extraSum) : ''}</span></div>
+    ${ps.extras.map((x) => `<div class="pline"><input class="num wide pname" data-bind="payExName" data-id="${x.id}" value="${esc(x.name)}" placeholder="Thanh toán thêm">${money('payExAmt', x.amount || null, '0', '', x.id)}<button class="iconbtn red" data-act="payExDel" data-id="${x.id}">${ic('trash')}</button></div>`).join('')}
+    <button class="add" data-act="payExAdd">${ic('plus')}Thêm khoản thanh toán</button>
+    <div class="plab"><span>3. CÒN CẦN THANH TOÁN</span><span class="o">${fm(p.due)}</span></div>
+    <div class="pline"><div class="nm">Phần còn lại tiền xe<small class="${p.carManual ? 'o' : 'b'}">${p.carManual ? `Đã sửa tay · <a data-act="payCarAuto">Tự tính lại</a>` : 'Tự tính · bấm để sửa'}</small></div>${money('payCar', ps.car, fm(p.carAuto), p.carManual ? 'ed' : '')}</div>
+    <div class="pline"><div class="nm">Đăng ký, phụ kiện, dịch vụ<small class="b">Tự nhảy theo dòng trên</small></div><span class="pro auto">${fm(p.other)}</span></div>
+    ${p.bank ? `<div class="pline"><div class="nm">4. Ngân hàng giải ngân<small>Theo bảng trả góp bên dưới</small></div><span class="pro">${fm(p.bank)}</span></div>` : ''}
+    ${p.error ? `<div class="perr">${ic('warn')}${esc(p.error)}. Anh sửa lại mới xuất được ảnh.</div>` : `<div class="pline last"><span>Tổng các bước</span><b class="${total === r.total ? 'g' : 'o'}">${fm(total)} ${total === r.total ? '✓ khớp' : ''}</b></div>`}
+  </div>`;
+}
+
+function loanCard(qq, r) {
+  const d = db();
+  const li = loanInfo(qq, r);
+  const L = resolveLoan(r.carPrice, qq.loan);
+  const banks = d.banks;
+  return `<div class="card paycard">
+    <div class="g2l"><div><div class="sub2">Tỷ lệ vay</div>${L.manualAmount ? inUnit('loanRatio', '', '≈ ' + fnum(Math.round(L.ratio * 10) / 10), '%', 'disabled') : inUnit('loanRatio', qq.loan.ratio || '', DEFAULT_LOAN_RATIO, '%')}</div>
+    <div><div class="sub2">Hoặc số tiền vay</div><div class="inunit ${L.manualAmount ? 'on' : ''}"><input class="num" inputmode="numeric" data-bind="loanAmt" value="${qq.loan.amount ? fm(qq.loan.amount) : ''}" placeholder="${fm(L.amount)}">${qq.loan.amount ? `<button class="x" data-act="loanAmtClear">${ic('close')}</button>` : ''}</div></div></div>
+    <div class="note">${L.manualAmount ? '<b style="color:#2563c9">Đang tính theo số tiền vay</b> · bấm ✕ để tính lại theo tỷ lệ' : `Tỷ lệ tính trên giá xe sau giảm (${fm(r.carPrice)})`}</div>
+    <div class="sub2">Thời hạn vay</div><div style="width:48%">${inUnit('loanYears', qq.loan.years || '', DEFAULT_LOAN_YEARS, 'năm')}</div>
+    <div class="sub2">Ngân hàng</div><div class="selwrap plain"><select data-bind="loanBank">${banks.map((bk) => `<option value="${bk.id}" ${bk.id === qq.loan.bankId ? 'selected' : ''}>${esc(bk.name)} · ${fnum(bk.promoRate)}% ${bk.promoMonths}th → ${fnum(bk.afterRate)}%</option>`).join('')}</select><span class="chev">${ic('chev')}</span></div>
+    ${li && li.promoRate ? `<div class="pres"><div><span>Vay</span><b>${fm(li.amount)} · ${li.years} năm</b></div><div><span>Tháng đầu trả</span><b>${fm(li.first)}</b></div>${li.afterPromo ? `<div><span>Tháng ${li.promoMonths + 1} trả</span><b>${fm(li.afterPromo)}</b></div>` : ''}<div><span>Tháng cuối trả</span><b>${fm(li.last)}</b></div></div>` : `<div class="note" style="color:#a86b00">Anh nhập lãi suất ngân hàng ở tab Trả góp.</div>`}
+  </div>`;
 }
 
 function bar() {
@@ -362,7 +402,7 @@ function previewOpts(numberText) {
   const r = computeCurrent();
   return {
     r,
-    opts: { lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(), showValid: qq.showValid, validDays: qq.validDays, payPlan: qq.payPlan, loan: loanInfo(qq, r) },
+    opts: { lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(), showValid: qq.showValid, validDays: qq.validDays, payPlan: qq.payPlan, pay: payInfo(qq, r), loan: loanInfo(qq, r) },
   };
 }
 
@@ -370,16 +410,29 @@ function showPreview() {
   const today = todayISO();
   const num = store.nextNumber(today);
   const { r, opts } = previewOpts(num.text);
+  if (opts.pay && opts.pay.error) {
+    toast('Kế hoạch thanh toán chưa khớp: ' + opts.pay.error);
+    return;
+  }
   const html = renderQuote(db(), quoteInput(q()), r, opts);
   let blob = null;
   let blobPromise = null;
-  app.openSheet({
+  let imgUrl = null;
+  const sheet = {
     title: 'Ảnh báo giá',
-    render: () => `<div class="paper-wrap"><div class="paper" id="paper">${html}</div></div>`,
+    // Khi ảnh đã dựng xong thì hiện đúng ảnh sẽ gửi khách; trong lúc chờ thì hiện bản HTML thu nhỏ
+    render: () => (imgUrl ? `<img class="paper-img" src="${imgUrl}" alt="Ảnh báo giá">` : `<div class="paper-wrap"><div class="paper" id="paper">${html}</div></div>`),
     after(host) {
+      if (imgUrl) return;
       if (!blobPromise) {
         blobPromise = renderBlob(host.querySelector('#paper'));
-        blobPromise.then((b) => (blob = b)).catch(() => {});
+        blobPromise
+          .then((b) => {
+            blob = b;
+            imgUrl = URL.createObjectURL(b);
+            if (app.sheet === sheet) app.renderSheet();
+          })
+          .catch(() => {});
       }
       const wrap = host.querySelector('.paper-wrap');
       const paper = host.querySelector('#paper');
@@ -388,8 +441,12 @@ function showPreview() {
         const s = avail / 480;
         paper.style.transform = `scale(${s})`;
         paper.style.transformOrigin = 'top left';
-        wrap.style.height = paper.offsetHeight * s + 'px';
         wrap.style.justifyContent = 'flex-start';
+        // đo lại khi logo/ảnh tải xong để khung không bị hụt
+        const fit = () => (wrap.style.height = paper.offsetHeight * s + 'px');
+        fit();
+        paper.querySelectorAll('img').forEach((im) => im.complete || im.addEventListener('load', fit));
+        if (window.ResizeObserver) new ResizeObserver(fit).observe(paper);
       }
     },
     footer: () => `<button class="btn ghost" data-act="save-img">${ic('download')}Lưu ảnh</button><button class="btn" data-act="share-img">${ic('share')}Gửi Zalo</button>`,
@@ -415,7 +472,8 @@ function showPreview() {
         btns.forEach((b) => (b.disabled = false));
       }
     },
-  });
+  };
+  app.openSheet(sheet);
 }
 
 // ---------- báo giá trình sếp ----------
@@ -636,8 +694,6 @@ function onAct(act, el) {
       const val = el.dataset.v;
       if (k === 'colorIdx') qq.colorIdx = Number(val);
       else if (k === 'biz') qq.biz = val === '1';
-      else if (k === 'loanRatio') qq.loan.ratio = Number(val);
-      else if (k === 'loanYears') qq.loan.years = Number(val);
       else qq[k] = val;
       if (k === 'owner' && val === 'company' && v.type === 'van') qq.biz = qq.biz; // giữ nguyên
       break;
@@ -694,6 +750,21 @@ function onAct(act, el) {
       break;
     case 'preview':
       return showPreview();
+    case 'payDepPaid':
+      payState(qq).depositPaid = !payState(qq).depositPaid;
+      break;
+    case 'payExAdd':
+      payState(qq).extras.push({ id: uid(), name: 'Thanh toán thêm', amount: 0 });
+      break;
+    case 'payExDel':
+      payState(qq).extras = payState(qq).extras.filter((x) => x.id !== el.dataset.id);
+      break;
+    case 'payCarAuto':
+      payState(qq).car = null;
+      break;
+    case 'loanAmtClear':
+      qq.loan.amount = null;
+      break;
     case 'reset':
       store.ui.quote = newQuote(qq.versionId);
       toast('Đã làm mới báo giá');
@@ -709,7 +780,7 @@ function onChange(bind, el) {
   const qq = q();
   const d = db();
   if (bind === 'version') {
-    const keep = { owner: qq.owner, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [] };
+    const keep = { owner: qq.owner, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [], loan: qq.loan, pay: { ...payState(qq), car: null } };
     store.ui.quote = newQuote(el.value);
     Object.assign(store.ui.quote, keep);
   } else if (bind === 'discount') {
@@ -722,6 +793,26 @@ function onChange(bind, el) {
     qq.company = el.value.trim().toUpperCase() || DEFAULT_COMPANY;
   } else if (bind === 'loanBank') {
     qq.loan.bankId = el.value;
+  } else if (bind === 'loanRatio') {
+    const n = Number(String(el.value).replace('%', '').replace(',', '.')) || 0;
+    qq.loan.ratio = n > 0 && n <= 100 ? n : null;
+    qq.loan.amount = null;
+  } else if (bind === 'loanAmt') {
+    const n = parseMoney(el.value);
+    qq.loan.amount = n > 0 ? n : null;
+  } else if (bind === 'loanYears') {
+    const n = Math.round(Number(String(el.value).replace(',', '.')) || 0);
+    qq.loan.years = n >= 1 && n <= 10 ? n : null;
+  } else if (bind === 'payDeposit') {
+    payState(qq).deposit = el.value.trim() === '' ? null : parseMoney(el.value);
+  } else if (bind === 'payExName') {
+    const x = payState(qq).extras.find((e) => e.id === el.dataset.id);
+    if (x) x.name = el.value.trim() || 'Thanh toán thêm';
+  } else if (bind === 'payExAmt') {
+    const x = payState(qq).extras.find((e) => e.id === el.dataset.id);
+    if (x) x.amount = parseMoney(el.value);
+  } else if (bind === 'payCar') {
+    payState(qq).car = el.value.trim() === '' ? null : parseMoney(el.value);
   } else return;
   save();
   app.render();
