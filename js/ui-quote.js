@@ -28,7 +28,7 @@ function newQuote(versionId) {
     giftOn: {},
     extraGifts: [],
     showGifts: prev.showGifts ?? true,
-    body: { show: prev.body ? prev.body.show : true, rate: defaultBodyRate(d, v), years: 1, gift: false },
+    body: { show: false, rate: defaultBodyRate(d, v), years: 1, gift: false },
     roadYears: 1,
     tndsYears: 1,
     serviceOn: {},
@@ -43,7 +43,8 @@ function newQuote(versionId) {
     company: DEFAULT_COMPANY,
     extraCars: [], // xe thêm vào báo giá trình sếp: { id, versionId, colorIdx, usePolicy, discount }
     loan: { ratio: null, amount: null, years: null, bankId: (prev.loan && prev.loan.bankId) || (d.banks[0] && d.banks[0].id) },
-    pay: { deposit: null, depositPaid: false, extras: [], car: null },
+    pay: { deposit: null, depositPaid: true, extras: [], car: null, other: null },
+    keepCompare: false,
   };
   resetGifts(q);
   for (const s of d.services) q.serviceOn[s.id] = s.defaultOn;
@@ -99,11 +100,39 @@ function visibleGifts(qq, version) {
   return db().gifts.filter((g) => !g.types || !g.types.length || g.types.includes(version.type));
 }
 
+// Quà theo thứ tự anh sắp xếp (db.giftOrder), gồm quà trong danh sách và quà thêm theo chính sách
+function giftList(qq, version) {
+  const ord = db().giftOrder || [];
+  const all = [
+    ...qq.extraGifts.map((g) => ({ id: g.id, x: true, g, on: !!g.on })),
+    ...visibleGifts(qq, version).map((g) => ({ id: g.id, x: false, g, on: !!qq.giftOn[g.id] })),
+  ];
+  const at = (id) => {
+    const i = ord.indexOf(id);
+    return i < 0 ? 1e6 : i;
+  };
+  return all.map((e, i) => ({ ...e, i })).sort((a, b) => at(a.id) - at(b.id) || a.i - b.i);
+}
+const onGiftsOf = (qq, v) => giftList(qq, v).filter((e) => e.on).map((e) => (e.x ? e.g : { ...e.g, on: true }));
+
+// Id các quà thuộc chính sách đang áp dụng (để gắn nhãn "Theo CS")
+function policyGiftIds(qq) {
+  const d = db();
+  const pol = currentPolicy(d, qq.versionId);
+  const set = new Set();
+  if (!pol || !qq.usePolicy) return set;
+  for (const tag of pol.tags || []) {
+    if (d.tagMap[tag]) d.tagMap[tag].forEach((id) => set.add(id));
+    else set.add('x_' + tag);
+  }
+  return set;
+}
+
 // Đầu vào cho calc: danh sách quà, dịch vụ đã tích (ẩn thì bỏ)
 function quoteInput(qq) {
   const v = findVersion(db(), qq.versionId);
   const gifts = qq.showGifts
-    ? [...visibleGifts(qq, v).filter((g) => qq.giftOn[g.id]).map((g) => ({ ...g, on: true })), ...qq.extraGifts.filter((g) => g.on)]
+    ? onGiftsOf(qq, v)
     : [];
   const services = qq.showServices ? db().services.filter((s) => qq.serviceOn[s.id]).map((s) => ({ ...s, on: true })) : [];
   return { ...qq, gifts, services };
@@ -118,7 +147,7 @@ function extraInput(qq, ex) {
   const pol = currentPolicy(d, v.id);
   const discount = ex.usePolicy ? (pol ? pol.discount : 0) : ex.discount;
   const gifts = qq.showGifts
-    ? [...visibleGifts(qq, v).filter((g) => qq.giftOn[g.id]).map((g) => ({ ...g, on: true })), ...qq.extraGifts.filter((g) => g.on)]
+    ? onGiftsOf(qq, v)
     : [];
   const base = quoteInput(qq);
   return { ...base, versionId: v.id, colorIdx: Math.min(ex.colorIdx || 0, v.colors.length - 1), discount, gifts, body: { ...qq.body, rate: defaultBodyRate(d, v) } };
@@ -197,6 +226,7 @@ function render() {
     .join('');
   let h = `<div class="card">
     <div class="selwrap">${ic('car')}<select data-bind="version">${opts}</select><span class="chev">${ic('chev')}</span></div>
+    <button class="keepc ${qq.keepCompare ? 'on' : ''}" data-act="keepCompare">${box(qq.keepCompare)}Giữ để so sánh</button>
     ${v.colors.length > 1 ? `<div class="r2">${seg('colorIdx', v.colors.map((c, i) => [i, esc(c.name), ftr(c.price)]), qq.colorIdx)}</div>` : `<div class="note" style="margin-top:6px">${esc(v.colors[0].name)} · ${fm(v.colors[0].price)}</div>`}
     <div class="r2">${seg('owner', [['personal', 'Cá nhân'], ['company', 'Công ty']], qq.owner)}${seg('biz', [['0', 'Không KD'], ['1', 'Kinh doanh']], qq.biz ? '1' : '0')}</div>
     <div class="r2">${seg('provinceId', d.provinces.map((p) => [p.id, esc(p.name)]), qq.provinceId)}</div>
@@ -214,18 +244,24 @@ function render() {
     <input class="inp" inputmode="decimal" data-money data-bind="discount" value="${fm(r.discount)}" ${qq.usePolicy ? 'readonly' : ''} aria-label="Giảm giá"></div>${priv}</div>`;
 
   // quà tặng
-  const gifts = visibleGifts(qq, v);
-  const onGifts = [...gifts.filter((g) => qq.giftOn[g.id]), ...qq.extraGifts.filter((g) => g.on)];
+  const glist = giftList(qq, v);
+  const onGifts = glist.filter((e) => e.on).map((e) => e.g);
+  const sorting = store.ui.giftSort && store.ui.openAcc === 'gifts';
+  const polIds = policyGiftIds(qq);
   const giftSmall = onGifts.length ? `${onGifts.length} mục${r.C ? ' · ' + fm(r.C) : ' tặng'} · ${onGifts.map((g) => g.name.toLowerCase()).join(', ')}` : 'Chưa chọn quà';
-  h += acc('gifts', 'gift', 'Quà tặng, phụ kiện', esc(giftSmall), eye('showGifts', qq.showGifts), () => {
+  const sortBtn = store.ui.openAcc === 'gifts' ? `<span class="srt ${sorting ? 'on' : ''}" data-act="giftSort">${sorting ? 'Xong' : '⇅ Sắp xếp'}</span>` : '';
+  h += acc('gifts', 'gift', 'Quà tặng, phụ kiện', esc(giftSmall), sortBtn + eye('showGifts', qq.showGifts), () => {
     let b = '';
-    for (const g of qq.extraGifts) {
-      b += `<div class="item"><button data-act="extraGift" data-id="${esc(g.id)}">${box(g.on)}</button><div class="name" data-act="extraGift" data-id="${esc(g.id)}">${esc(g.name)}<small>Theo chính sách</small></div><span class="val gift">Tặng</span></div>`;
-    }
-    for (const g of gifts) {
-      b += `<div class="item"><button data-act="gift" data-id="${g.id}">${box(qq.giftOn[g.id])}</button><div class="name" data-act="gift" data-id="${g.id}">${esc(g.name)}</div><span class="val ${g.price ? '' : 'gift'}">${g.price ? fm(g.price) : 'Tặng'}</span><button class="iconbtn" data-act="editItem" data-kind="gifts" data-id="${g.id}">${ic('edit')}</button></div>`;
-    }
-    return b + `<button class="add" data-act="editItem" data-kind="gifts">${ic('plus')}Thêm quà, phụ kiện</button>`;
+    glist.forEach((e, i) => {
+      const g = e.g;
+      const act = e.x ? 'extraGift' : 'gift';
+      const tag = polIds.has(g.id) ? '<span class="cst">Theo CS</span>' : '';
+      const right = sorting
+        ? `<span class="mv"><button data-act="giftMv" data-id="${esc(g.id)}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>▲</button><button data-act="giftMv" data-id="${esc(g.id)}" data-dir="1" ${i === glist.length - 1 ? 'disabled' : ''}>▼</button></span>`
+        : `<span class="val ${g.price ? '' : 'gift'}">${g.price ? fm(g.price) : 'Tặng'}</span>${e.x ? '' : `<button class="iconbtn" data-act="editItem" data-kind="gifts" data-id="${g.id}">${ic('edit')}</button>`}`;
+      b += `<div class="item">${sorting ? '<span class="hdl">≡</span>' : ''}<button data-act="${act}" data-id="${esc(g.id)}">${box(e.on)}</button><div class="name" data-act="${act}" data-id="${esc(g.id)}">${esc(g.name)}${tag}</div>${right}</div>`;
+    });
+    return b + (sorting ? '' : `<button class="add" data-act="editItem" data-kind="gifts">${ic('plus')}Thêm quà, phụ kiện</button>`);
   });
 
   // bảo hiểm thân vỏ
@@ -353,8 +389,7 @@ function editItem(kind, id) {
       if (act === 'ok') {
         it.name = host.querySelector('[data-f=name]').value.trim();
         if (!it.name) return toast('Anh nhập tên');
-        const raw = host.querySelector('[data-f=price]').value.replace(/\D/g, '');
-        it.price = Number(raw) || 0;
+        it.price = parseMoney(host.querySelector('[data-f=price]').value);
         it.defaultOn = host.querySelector('[data-f=defaultOn]').checked;
         for (const el of host.querySelectorAll('[data-tr]')) it.tr[el.dataset.tr] = el.value.trim();
         if (isGift) it.types = [...host.querySelectorAll('[data-type]')].filter((x) => x.checked).map((x) => x.dataset.type);
@@ -730,6 +765,23 @@ function onAct(act, el) {
     case 'gift':
       qq.giftOn[el.dataset.id] = !qq.giftOn[el.dataset.id];
       break;
+    case 'giftSort':
+      store.ui.giftSort = !store.ui.giftSort;
+      break;
+    case 'giftMv': {
+      const d = db();
+      const ids = giftList(qq, findVersion(d, qq.versionId)).map((e) => e.id);
+      const i = ids.indexOf(el.dataset.id);
+      const j = i + Number(el.dataset.dir);
+      if (i < 0 || j < 0 || j >= ids.length) break;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      d.giftOrder = [...ids, ...(d.giftOrder || []).filter((x) => !ids.includes(x))];
+      store.save();
+      break;
+    }
+    case 'keepCompare':
+      qq.keepCompare = !qq.keepCompare;
+      break;
     case 'extraGift': {
       const g = qq.extraGifts.find((x) => x.id === el.dataset.id);
       if (g) g.on = !g.on;
@@ -795,9 +847,23 @@ function onChange(bind, el) {
   const qq = q();
   const d = db();
   if (bind === 'version') {
-    const keep = { owner: qq.owner, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [], loan: qq.loan, pay: { ...payState(qq), car: null, other: null } };
-    store.ui.quote = newQuote(el.value);
-    Object.assign(store.ui.quote, keep);
+    if (qq.keepCompare) {
+      // Giữ để so sánh: chỉ đổi xe, giữ mọi lựa chọn; giảm giá theo chính sách xe mới nếu đang tích
+      const nq = JSON.parse(JSON.stringify(qq));
+      nq.versionId = el.value;
+      nq.colorIdx = 0;
+      if (nq.pay) nq.pay = { ...nq.pay, car: null, other: null };
+      if (nq.usePolicy) {
+        const pol = currentPolicy(db(), el.value);
+        nq.discount = pol ? pol.discount : 0;
+      }
+      store.ui.quote = nq;
+    } else {
+      // Về mặc định: đúng chính sách, đường bộ/TNDS 1 năm, thân vỏ ẩn, đã nộp cọc, vay 80% 7 năm
+      const keep = { owner: qq.owner, biz: qq.biz, provinceId: qq.provinceId, boss: qq.boss, company: qq.company, extraCars: qq.extraCars || [] };
+      store.ui.quote = newQuote(el.value);
+      Object.assign(store.ui.quote, keep);
+    }
   } else if (bind === 'discount') {
     qq.discount = parseMoney(el.value);
   } else if (bind === 'bodyRate') {

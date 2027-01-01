@@ -57,6 +57,12 @@ function renderDraft() {
   return h;
 }
 
+// Chính sách gần nhất trước ngày `date` của phiên bản xe
+function prevPolicy(d, versionId, date) {
+  const sorted = [...d.policies].filter((p) => p.date < date && p.items[versionId]).sort((a, b) => (a.date < b.date ? 1 : -1));
+  return sorted.length ? { ...sorted[0].items[versionId], date: sorted[0].date } : null;
+}
+
 function renderCurrent() {
   const d = db();
   let h = '';
@@ -66,8 +72,17 @@ function renderCurrent() {
     h += `<div class="card"><div class="label">${ic('car')}${esc(l.name)}</div>`;
     for (const v of vs) {
       const p = currentPolicy(d, v.id);
-      h += `<div class="prow"><div class="nm">${esc(v.name)}<small>${p ? `CS ${dm(p.date)}` : 'Chưa có'}</small></div>
-        <input class="num mdisc" inputmode="decimal" data-money data-bind="manDiscount" data-id="${v.id}" value="${p && p.discount ? fm(p.discount) : ''}" placeholder="0" aria-label="Giảm giá">
+      const prev = p ? prevPolicy(d, v.id, p.date) : null;
+      let cls = '';
+      let cmp = '';
+      if (p && prev && prev.discount !== p.discount) {
+        const more = p.discount > prev.discount; // giảm nhiều hơn lần trước
+        cls = more ? 'more' : 'less';
+        cmp = ` (<span class="ar ${more ? 'd' : 'u'}">${more ? '▼' : '▲'}</span><b class="k">${ftr(Math.abs(p.discount - prev.discount))}</b>)`;
+      } else if (p && prev) cmp = ' · không đổi';
+      const short = p && p.discount ? ftr(p.discount) : '';
+      h += `<div class="prow"><div class="nm">${esc(v.name)}<small>${p ? `CS ${dm(p.date)}${cmp}` : 'Chưa có'}</small></div>
+        <input class="num mdisc ${cls}" inputmode="decimal" data-money data-bind="manDiscount" data-id="${v.id}" value="${short}" data-short="${short}" data-full="${p && p.discount ? fm(p.discount) : ''}" placeholder="0" aria-label="Giảm giá">
         <input class="num" style="width:110px;text-align:left" data-bind="manTags" data-id="${v.id}" value="${esc(p ? (p.tags || []).join(', ') : '')}" placeholder="Quà">
       </div>`;
     }

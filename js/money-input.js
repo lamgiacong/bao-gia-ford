@@ -89,6 +89,7 @@ export function initMoneyInputs() {
   document.addEventListener('focusin', (e) => {
     const el = e.target;
     if (!el.matches || !el.matches('input[data-money]')) return;
+    if (el.dataset.full && el.value === el.dataset.short) el.value = el.dataset.full; // ô viết gọn "85 tr": chạm vào hiện đủ số
     cur = el;
     const host = el.parentElement;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -107,7 +108,11 @@ export function initMoneyInputs() {
     }
     place();
   });
-  document.addEventListener('focusout', (e) => { if (e.target === cur) clear(); });
+  document.addEventListener('focusout', (e) => {
+    if (e.target === cur) clear();
+    const el = e.target;
+    if (el.dataset && el.dataset.full && el.value === el.dataset.full) el.value = el.dataset.short;
+  });
   // app vẽ lại ngay khi đổi số (ô cũ bị thay, không có focusout): ẩn phần mờ trước
   document.addEventListener('change', (e) => { if (e.target === cur) clear(); }, true);
   document.addEventListener('scroll', place, true);
