@@ -1,8 +1,8 @@
 // Tab Trả góp: dư nợ giảm dần, so sánh ngân hàng, lịch trả từng tháng.
 import { store } from './store.js';
 import { ic, fm, esc, fnum, parseNum, parseMoney, uid, toast } from './util.js';
-import { loanSchedule, loanAmount, versionLabel } from './calc.js';
-import { computeCurrent } from './ui-quote.js';
+import { loanSchedule, versionLabel, resolveLoan, DEFAULT_LOAN_RATIO, DEFAULT_LOAN_YEARS } from './calc.js';
+import { computeCurrent, loanState } from './ui-quote.js';
 
 let app;
 const db = () => store.db;
@@ -25,18 +25,24 @@ function render() {
   const d = db();
   const s = st();
   const inp = inputs();
-  const ratio = s.ratio === 'custom' ? s.customRatio : s.ratio;
-  const amount = loanAmount(inp.price, ratio / 100);
-  const months = s.years * 12;
-  const bank = d.banks.find((b) => b.id === s.bankId) || d.banks[0];
+  const ls = loanState(); // dùng chung với mục Bảng trả góp ở màn Báo giá
+  const L = resolveLoan(inp.price, ls);
+  const ratio = L.ratio;
+  const amount = L.amount;
+  const years = L.years;
+  const months = years * 12;
+  const bank = d.banks.find((b) => b.id === ls.bankId) || d.banks[0];
+  const inUnit = (bind, val, ph, unit, dis) => `<div class="inunit ${dis ? 'dis' : ''}"><input class="num" inputmode="decimal" data-bind="${bind}" value="${val}" placeholder="${ph}" ${dis ? 'disabled' : ''}><span>${unit}</span></div>`;
 
   let h = `<div class="card"><div class="label">${ic('car')}Giá xe</div>
     <div class="seg"><button data-act="src" data-v="quote" class="${s.source === 'quote' ? 'on' : ''}">Theo báo giá</button><button data-act="src" data-v="manual" class="${s.source === 'manual' ? 'on' : ''}">Nhập tay</button></div>`;
   if (s.source === 'quote') h += `<div class="row"><span>${esc(inp.label)}</span></div><div class="row"><span>Giá xe sau giảm</span><span class="v">${fm(inp.price)}</span></div>`;
   else h += `<div class="row"><span>Giá xe sau giảm</span><input class="inp" inputmode="numeric" data-bind="price" value="${fm(s.price)}"></div><div class="row"><span>Tổng lăn bánh</span><input class="inp" inputmode="numeric" data-bind="total" value="${fm(s.total)}"></div>`;
-  h += `<div class="sub2">Tỷ lệ vay</div><div class="seg">${[60, 70, 80].map((x) => `<button data-act="ratio" data-v="${x}" class="${s.ratio === x ? 'on' : ''}">${x}%</button>`).join('')}<button data-act="ratio" data-v="custom" class="${s.ratio === 'custom' ? 'on' : ''}">Khác</button></div>
-    ${s.ratio === 'custom' ? `<div class="row"><span>Tỷ lệ khác</span><span style="display:flex;align-items:center;gap:4px"><input class="num" inputmode="decimal" data-bind="customRatio" value="${fnum(s.customRatio)}"><span class="unit">%</span></span></div>` : ''}
-    <div class="sub2">Thời hạn</div><div class="seg">${[3, 4, 5, 6, 7].map((y) => `<button data-act="years" data-v="${y}" class="${s.years === y ? 'on' : ''}">${y} năm</button>`).join('')}</div></div>`;
+  h += `<div class="paycard" style="padding:0;background:none"><div class="g2l"><div><div class="sub2">Tỷ lệ vay</div>${L.manualAmount ? inUnit('loanRatio', '', '≈ ' + fnum(Math.round(ratio * 10) / 10), '%', true) : inUnit('loanRatio', ls.ratio || '', DEFAULT_LOAN_RATIO, '%')}</div>
+    <div><div class="sub2">Hoặc số tiền vay</div><div class="inunit ${L.manualAmount ? 'on' : ''}"><input class="num" inputmode="numeric" data-bind="loanAmt" value="${ls.amount ? fm(ls.amount) : ''}" placeholder="${fm(amount)}">${ls.amount ? `<button class="x" data-act="loanAmtClear">${ic('close')}</button>` : ''}</div></div></div>
+    <div class="note">${L.manualAmount ? '<b style="color:#2563c9">Đang tính theo số tiền vay</b> · bấm ✕ để tính lại theo tỷ lệ' : 'Tỷ lệ tính trên giá xe sau giảm'}</div>
+    <div class="sub2">Thời hạn vay</div><div style="width:48%">${inUnit('loanYears', ls.years || '', DEFAULT_LOAN_YEARS, 'năm')}</div>
+    <div class="note">Tỷ lệ, số tiền, thời hạn và ngân hàng dùng chung với mục Bảng trả góp ở màn Báo giá.</div></div></div>`;
 
   // ngân hàng
   h += `<div class="card"><div class="label">${ic('bank')}Ngân hàng<span class="r"><button class="add" style="padding:0" data-act="addBank">${ic('plus')}Thêm</button></span></div>`;
@@ -55,12 +61,12 @@ function render() {
   if (bank) {
     const sc = loanSchedule({ principal: amount, months, promoRate: bank.promoRate, promoMonths: bank.promoMonths, afterRate: bank.afterRate });
     h += `<div class="card"><div class="label">${ic('wallet')}Kết quả · ${esc(bank.name)}</div><div class="res">
-      <div class="hl"><small>Số tiền vay (${fnum(ratio)}%)</small><b>${fm(amount)}</b></div>
+      <div class="hl"><small>Số tiền vay (${L.manualAmount ? "≈ " : ""}${fnum(Math.round(ratio * 10) / 10)}%)</small><b>${fm(amount)}</b></div>
       <div class="hl"><small>Khách cần chuẩn bị</small><b>${fm(inp.total - amount)}</b></div>
       <div><small>Tháng đầu</small><b>${fm(sc.first)}</b></div>
       <div><small>Tháng ${bank.promoMonths + 1} (hết ưu đãi)</small><b>${sc.afterPromo ? fm(sc.afterPromo) : '-'}</b></div>
       <div><small>Tháng cuối</small><b>${fm(sc.last)}</b></div>
-      <div><small>Tổng lãi ${s.years} năm</small><b>${fm(sc.totalInterest)}</b></div></div>
+      <div><small>Tổng lãi ${years} năm</small><b>${fm(sc.totalInterest)}</b></div></div>
       ${!bank.promoRate && !bank.afterRate ? `<div class="note" style="color:#a86b00">Anh nhập lãi suất của ngân hàng ở trên.</div>` : ''}
       <button class="add" data-act="schedule">${ic(s.showSchedule ? 'up' : 'down')}${s.showSchedule ? 'Ẩn' : 'Xem'} lịch trả từng tháng</button>
       ${s.showSchedule ? `<table class="dt" style="margin-top:6px"><tr><th>Tháng</th><th>Gốc</th><th>Lãi</th><th>Tổng trả</th><th>Dư nợ</th></tr>${sc.rows.map((r) => `<tr><td>${r.month}</td><td>${fm(r.principal)}</td><td>${fm(r.interest)}</td><td><b>${fm(r.pay)}</b></td><td>${fm(r.remaining)}</td></tr>`).join('')}</table>` : ''}
@@ -92,19 +98,16 @@ function onAct(act, el) {
         s.total = r.total;
       }
       break;
-    case 'ratio':
-      s.ratio = el.dataset.v === 'custom' ? 'custom' : Number(el.dataset.v);
-      break;
-    case 'years':
-      s.years = Number(el.dataset.v);
+    case 'loanAmtClear':
+      loanState().amount = null;
       break;
     case 'bank':
-      s.bankId = el.dataset.id;
+      loanState().bankId = el.dataset.id;
       break;
     case 'addBank': {
       const b = { id: uid(), name: `Ngân hàng ${d.banks.length + 1}`, promoRate: 0, promoMonths: 12, afterRate: 0 };
       d.banks.push(b);
-      s.bankId = b.id;
+      loanState().bankId = b.id;
       store.save();
       break;
     }
@@ -132,7 +135,17 @@ function onChange(bind, el) {
   const b = el.dataset.id ? d.banks.find((x) => x.id === el.dataset.id) : null;
   if (bind === 'price') s.price = parseMoney(el.value);
   else if (bind === 'total') s.total = parseMoney(el.value);
-  else if (bind === 'customRatio') s.customRatio = Math.min(100, Math.max(0, parseNum(el.value)));
+  else if (bind === 'loanRatio') {
+    const n = parseNum(el.value);
+    loanState().ratio = n > 0 && n <= 100 ? n : null;
+    loanState().amount = null;
+  } else if (bind === 'loanAmt') {
+    const n = parseMoney(el.value);
+    loanState().amount = n > 0 ? n : null;
+  } else if (bind === 'loanYears') {
+    const n = Math.round(parseNum(el.value));
+    loanState().years = n >= 1 && n <= 10 ? n : null;
+  }
   else if (b && bind === 'bankName') b.name = el.value.trim() || b.name;
   else if (b && bind === 'promoRate') b.promoRate = parseNum(el.value);
   else if (b && bind === 'promoMonths') b.promoMonths = Math.max(0, Math.round(parseNum(el.value)));

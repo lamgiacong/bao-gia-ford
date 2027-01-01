@@ -135,6 +135,14 @@ export function bossCars(qq = q()) {
   return cars;
 }
 
+// Cài đặt vay dùng chung cho màn Báo giá và tab Trả góp: { ratio, amount, years, bankId }
+export function loanState() {
+  const qq = q();
+  if (!qq.loan) qq.loan = { ratio: null, amount: null, years: null, bankId: db().banks[0] && db().banks[0].id };
+  if (!db().banks.some((b) => b.id === qq.loan.bankId)) qq.loan.bankId = db().banks[0] && db().banks[0].id;
+  return qq.loan;
+}
+
 export function computeCurrent() {
   const qq = q();
   return computeQuote(db(), quoteInput(qq));
