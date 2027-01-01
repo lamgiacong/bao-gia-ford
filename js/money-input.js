@@ -27,6 +27,7 @@ const canvas = document.createElement('canvas');
 
 function place() {
   if (!cur || !ghost) return;
+  if (!cur.isConnected) return clear();
   const el = cur;
   const text = ghostFor(el.value);
   const cs = getComputedStyle(el);
@@ -99,6 +100,8 @@ export function initMoneyInputs() {
     place();
   });
   document.addEventListener('focusout', (e) => { if (e.target === cur) clear(); });
+  // app vẽ lại ngay khi đổi số (ô cũ bị thay, không có focusout): ẩn phần mờ trước
+  document.addEventListener('change', (e) => { if (e.target === cur) clear(); }, true);
   document.addEventListener('scroll', place, true);
   window.addEventListener('resize', place);
 }

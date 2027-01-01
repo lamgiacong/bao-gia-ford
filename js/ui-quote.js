@@ -211,7 +211,7 @@ function render() {
   }
   h += `<div class="card"><div class="pol"><button data-act="usePolicy" class="box ${qq.usePolicy ? 'on' : ''}">${qq.usePolicy ? ic('check') : ''}</button>
     <div class="t" data-act="usePolicy"><b>Đúng chính sách</b><br><span>${polTxt}</span></div>
-    <input class="inp" inputmode="decimal" data-money data-bind="discount" value="${fm(r.discount)}" ${qq.usePolicy ? 'disabled' : ''} aria-label="Giảm giá"></div>${priv}</div>`;
+    <input class="inp" inputmode="decimal" data-money data-bind="discount" value="${fm(r.discount)}" ${qq.usePolicy ? 'readonly' : ''} aria-label="Giảm giá"></div>${priv}</div>`;
 
   // quà tặng
   const gifts = visibleGifts(qq, v);
@@ -505,7 +505,7 @@ function editCar(id) {
       ${v.colors.length > 1 ? `<div class="r2"><div class="seg">${v.colors.map((c, i) => `<button data-act="color" data-i="${i}" class="${(car.colorIdx || 0) === i ? 'on' : ''}">${esc(c.name)}<small>${ftr(c.price)}</small></button>`).join('')}</div></div>` : ''}</div>
       <div class="card"><div class="pol"><button data-act="pol" class="box ${car.usePolicy ? 'on' : ''}">${car.usePolicy ? ic('check') : ''}</button>
       <div class="t" data-act="pol"><b>Đúng chính sách</b><br><span>${pol ? `Giảm ${ftr(pol.discount)}` : 'Chưa có chính sách'}</span></div>
-      <input class="inp" inputmode="decimal" data-money data-f="discount" value="${fm(disc)}" ${car.usePolicy ? 'disabled' : ''}></div></div>`;
+      <input class="inp" inputmode="decimal" data-money data-f="discount" value="${fm(disc)}" ${car.usePolicy ? 'readonly' : ''}></div></div>`;
   };
   const read = () => {
     const host = document.getElementById('sheet');
@@ -513,10 +513,12 @@ function editCar(id) {
     if (sel && sel.value !== car.versionId) {
       car.versionId = sel.value;
       car.colorIdx = 0;
+      car.usePolicy = true; // đổi xe: mặc định đúng chính sách
     }
     const inp = host.querySelector('[data-f=discount]');
     if (inp && !car.usePolicy) car.discount = parseMoney(inp.value);
   };
+  sheetCar = car;
   app.openSheet({
     title: orig ? 'Sửa xe trong báo giá' : 'Thêm xe vào báo giá',
     render: view,
@@ -833,9 +835,29 @@ function onChange(bind, el) {
   app.render();
 }
 
+// Bấm vào ô số tiền giảm khi đang tích "Đúng chính sách": tự bỏ tích, cho sửa luôn
+let sheetCar = null;
+function unlockDiscount(e) {
+  const el = e.target;
+  if (!el.matches || !el.matches('input.inp[readonly][data-bind=discount], #sheet input.inp[readonly][data-f=discount]')) return;
+  if (el.dataset.bind === 'discount') q().usePolicy = false;
+  else if (sheetCar) {
+    sheetCar.usePolicy = false;
+    sheetCar.discount = parseMoney(el.value);
+  }
+  el.readOnly = false;
+  const box = el.closest('.pol') && el.closest('.pol').querySelector('.box');
+  if (box) {
+    box.classList.remove('on');
+    box.innerHTML = '';
+  }
+  if (el.dataset.bind === 'discount') save();
+}
+
 export default {
   init(a) {
     app = a;
+    document.addEventListener('focusin', unlockDiscount);
   },
   header,
   render,

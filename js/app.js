@@ -93,8 +93,8 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches('input')) e.target.blur();
   });
-  root.addEventListener('focusin', (e) => {
-    if (e.target.matches('input[inputmode="numeric"], input[inputmode="decimal"]')) setTimeout(() => e.target.select && e.target.select(), 0);
+  document.addEventListener('focusin', (e) => {
+    if (e.target.matches && e.target.matches('input[inputmode="numeric"], input[inputmode="decimal"]')) setTimeout(() => e.target.select && e.target.select(), 0);
   });
 
   initMoneyInputs();
