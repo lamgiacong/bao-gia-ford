@@ -81,9 +81,12 @@ function renderCurrent() {
         cmp = ` (<span class="ar ${more ? 'd' : 'u'}">${more ? '▼' : '▲'}</span><b class="k">${ftr(Math.abs(p.discount - prev.discount))}</b>)`;
       } else if (p && prev) cmp = ' · không đổi';
       const short = p && p.discount ? ftr(p.discount) : '';
+      // quà mới có so với lần trước: xanh lá
+      const newTags = p && prev ? (p.tags || []).filter((t) => !(prev.tags || []).includes(t)) : [];
+      if (newTags.length) cmp = cmp.replace(' · không đổi', ' ·') + ` <span class="nw">+ ${esc(newTags.join(', '))}</span>`;
       h += `<div class="prow"><div class="nm">${esc(v.name)}<small>${p ? `CS ${dm(p.date)}${cmp}` : 'Chưa có'}</small></div>
         <input class="num mdisc ${cls}" inputmode="decimal" data-money data-bind="manDiscount" data-id="${v.id}" value="${short}" data-short="${short}" data-full="${p && p.discount ? fm(p.discount) : ''}" placeholder="0" aria-label="Giảm giá">
-        <input class="num" style="width:110px;text-align:left" data-bind="manTags" data-id="${v.id}" value="${esc(p ? (p.tags || []).join(', ') : '')}" placeholder="Quà">
+        <input class="num ${newTags.length ? 'gnew' : ''}" style="width:110px;text-align:left" data-bind="manTags" data-id="${v.id}" value="${esc(p ? (p.tags || []).join(', ') : '')}" placeholder="Quà">
       </div>`;
     }
     h += `</div>`;

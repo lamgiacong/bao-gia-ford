@@ -446,3 +446,5 @@ table.dt td:first-child input { text-align: left; }
 .prow .nm small .ar.d { color: #138a4b; }
 .prow .nm small .ar.u { color: #1a5fd0; }
 .prow .nm small .k { color: #1c1f26; font-weight: 700; }
+.prow .nm small .nw { color: #138a4b; font-weight: 700; }
+.prow .num.gnew { color: #138a4b; border-color: #9ed8b6; font-weight: 700; }

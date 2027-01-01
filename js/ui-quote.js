@@ -226,7 +226,6 @@ function render() {
     .join('');
   let h = `<div class="card">
     <div class="selwrap">${ic('car')}<select data-bind="version">${opts}</select><span class="chev">${ic('chev')}</span></div>
-    <button class="keepc ${qq.keepCompare ? 'on' : ''}" data-act="keepCompare">${box(qq.keepCompare)}Giữ để so sánh</button>
     ${v.colors.length > 1 ? `<div class="r2">${seg('colorIdx', v.colors.map((c, i) => [i, esc(c.name), ftr(c.price)]), qq.colorIdx)}</div>` : `<div class="note" style="margin-top:6px">${esc(v.colors[0].name)} · ${fm(v.colors[0].price)}</div>`}
     <div class="r2">${seg('owner', [['personal', 'Cá nhân'], ['company', 'Công ty']], qq.owner)}${seg('biz', [['0', 'Không KD'], ['1', 'Kinh doanh']], qq.biz ? '1' : '0')}</div>
     <div class="r2">${seg('provinceId', d.provinces.map((p) => [p.id, esc(p.name)]), qq.provinceId)}</div>
@@ -296,6 +295,7 @@ function render() {
     let b = `<div class="sub2">Ngôn ngữ</div>${seg('lang', LANGS.map((l) => [l.id, l.label]), qq.lang)}
       <div class="sub2">Đứng tên</div>${seg('dealer', Object.entries(d.dealers).map(([k, x]) => [k, esc(x.label)]), qq.dealer)}
       <div class="row" style="margin-top:6px"><span>Hiệu lực báo giá</span><span style="display:flex;align-items:center;gap:6px">${qq.showValid ? `<input class="num" style="width:52px" inputmode="numeric" data-bind="validDays" value="${qq.validDays}"><span class="unit">ngày</span>` : ''}${toggle('toggle', qq.showValid, 'data-k="showValid"')}</span></div>
+      <div class="row"><span>Giữ để so sánh<small style="display:block;color:#8a919e;font-size:12px">Đổi xe vẫn giữ nguyên các lựa chọn đang có</small></span>${toggle('toggle', qq.keepCompare, 'data-k="keepCompare"')}</div>
       <div class="row"><span>Kế hoạch thanh toán</span>${toggle('toggle', qq.payPlan, 'data-k="payPlan"')}</div>
       <div class="row"><span>Bảng trả góp</span>${toggle('toggle', qq.loanOn, 'data-k="loanOn"')}</div>
       <div class="row"><span><b>Gửi trình sếp</b><small style="display:block;color:#8a919e;font-size:12px">Xuất file PDF theo mẫu báo giá công ty</small></span>${toggle('toggle', qq.boss, 'data-k="boss"')}</div>`;
