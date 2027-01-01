@@ -1,11 +1,12 @@
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; }
+html, body { height: 100%; overflow: hidden; }
 body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, "PingFang SC", "Apple SD Gothic Neo", "Noto Sans CJK SC", sans-serif; background: #f2f3f7; color: #1c1f26; font-size: 15px; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 input, select, textarea { font: inherit; color: inherit; }
 svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.14em; flex: none; }
 
-#app { display: flex; flex-direction: column; height: 100%; height: 100dvh; max-width: 560px; margin: 0 auto; background: #f2f3f7; }
+/* Gắn khung app vào 4 cạnh màn hình: tránh lỗi iPhone tính sai chiều cao (100vh/100dvh) lúc mới mở app từ màn hình chính */
+#app { display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; left: 0; right: 0; max-width: 560px; margin: 0 auto; background: #f2f3f7; }
 .appbar { background: #0b2d5b; color: #fff; padding: calc(env(safe-area-inset-top) + 4px) 16px 9px; flex: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
 .appbar h1 { font-size: 20px; font-weight: 700; }
 .appbar .sub { font-size: 12.5px; opacity: .8; margin-top: 1px; }
