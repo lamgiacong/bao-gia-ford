@@ -100,22 +100,26 @@ function init() {
   initMoneyInputs();
   // iPhone (app ngoài màn hình chính): khung hiển thị ngắn hơn màn hình, chân trang bị hở phía dưới.
   // Đo chiều cao thật của màn hình và kéo khung app xuống sát đáy.
+  // App mở từ màn hình chính luôn phủ cả màn hình, nên lấy thẳng kích thước màn hình theo chiều đang cầm.
   const fitFull = () => {
     const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (!standalone) return;
-    const vv = window.visualViewport;
-    if (vv && vv.height < window.innerHeight - 80) return; // đang mở bàn phím: giữ nguyên
-    const portrait = window.innerHeight >= window.innerWidth;
+    const portrait = window.matchMedia ? matchMedia('(orientation: portrait)').matches : window.innerHeight >= window.innerWidth;
     const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    const gap = full - window.innerHeight;
-    if (gap > 0 && gap < 160) {
-      document.documentElement.style.setProperty('--fullh', full + 'px');
-      document.documentElement.classList.add('fullh');
-    } else document.documentElement.classList.remove('fullh');
+    const vv = window.visualViewport;
+    if (vv && vv.height < full - 200) return; // đang mở bàn phím: giữ nguyên
+    document.documentElement.style.setProperty('--fullh', full + 'px');
+    document.documentElement.classList.add('fullh');
+    const a = document.activeElement;
+    if (!(a && a.matches && a.matches('input, textarea, select')) && (window.scrollY || document.body.scrollTop)) window.scrollTo(0, 0);
   };
+  // iPhone cập nhật kích thước chậm sau khi xoay: đo lại vài lần
+  const refit = () => [50, 250, 600, 1200].forEach((t) => setTimeout(fitFull, t));
   fitFull();
-  window.addEventListener('resize', () => setTimeout(fitFull, 100));
-  window.addEventListener('orientationchange', () => setTimeout(fitFull, 300));
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', refit);
+  if (window.matchMedia) matchMedia('(orientation: portrait)').addEventListener?.('change', refit);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refit(); });
   // iPhone: bàn phím đóng lại mà trang vẫn bị đẩy lên (chân trang cao, trống phía dưới) -> kéo về đúng chỗ
   const resetScroll = () => {
     const a = document.activeElement;
