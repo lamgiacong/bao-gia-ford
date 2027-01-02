@@ -451,3 +451,8 @@ table.dt td:first-child input { text-align: left; }
 /* iPhone: khung app cao bằng cả màn hình (xem fitFull trong app.js) */
 html.fullh, html.fullh body { height: var(--fullh); }
 html.fullh #app, html.fullh .sheet-bg { bottom: auto; height: var(--fullh); }
+/* ảnh báo giá: hotline, website ở chân */
+.paper .pcontact { margin-top: 10px; background: #eef4ff; border-radius: 10px; padding: 9px 12px; font-size: 14px; color: #0b2d5b; line-height: 1.7; text-align: center; }
+.paper .pcontact svg.ic { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; color: #1a5fd0; }
+/* PDF: tên dòng xe cùng dòng tiêu đề */
+.pdfpage .top h1 .ln { color: #1a5fd0; }

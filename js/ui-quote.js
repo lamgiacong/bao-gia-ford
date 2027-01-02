@@ -37,6 +37,7 @@ function newQuote(versionId) {
     dealer: prev.dealer || 'bn',
     validDays: prev.validDays ?? 3,
     showValid: prev.showValid ?? true,
+    showContact: prev.showContact ?? true,
     payPlan: false,
     loanOn: false,
     boss: false,
@@ -92,6 +93,7 @@ function applyPolicy(q) {
 
 function q() {
   if (!store.ui.quote || !findVersion(db(), store.ui.quote.versionId)) store.ui.quote = newQuote(db().versions[0].id);
+  if (store.ui.quote.showContact === undefined) store.ui.quote.showContact = true;
   return store.ui.quote;
 }
 function save() {
@@ -297,6 +299,7 @@ function render() {
     let b = `<div class="sub2">Ngôn ngữ</div>${seg('lang', LANGS.map((l) => [l.id, l.label]), qq.lang)}
       <div class="sub2">Đứng tên</div>${seg('dealer', Object.entries(d.dealers).map(([k, x]) => [k, esc(x.label)]), qq.dealer)}
       <div class="row" style="margin-top:6px"><span>Hiệu lực báo giá</span><span style="display:flex;align-items:center;gap:6px">${qq.showValid ? `<input class="num" style="width:52px" inputmode="numeric" data-bind="validDays" value="${qq.validDays}"><span class="unit">ngày</span>` : ''}${toggle('toggle', qq.showValid, 'data-k="showValid"')}</span></div>
+      <div class="row"><span>Hotline, website<small style="display:block;color:#8a919e;font-size:12px">Hiện ở chân ảnh báo giá gửi khách</small></span>${toggle('toggle', qq.showContact, 'data-k="showContact"')}</div>
       <div class="row"><span>Giữ để so sánh<small style="display:block;color:#8a919e;font-size:12px">Đổi xe vẫn giữ nguyên các lựa chọn đang có</small></span>${toggle('toggle', qq.keepCompare, 'data-k="keepCompare"')}</div>
       <div class="row"><span>Kế hoạch thanh toán</span>${toggle('toggle', qq.payPlan, 'data-k="payPlan"')}</div>
       <div class="row"><span>Bảng trả góp</span>${toggle('toggle', qq.loanOn, 'data-k="loanOn"')}</div>
@@ -447,7 +450,7 @@ function previewOpts(numberText) {
   const r = computeCurrent();
   return {
     r,
-    opts: { lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(), showValid: qq.showValid, validDays: qq.validDays, payPlan: qq.payPlan, pay: payInfo(qq, r), loan: loanInfo(qq, r) },
+    opts: { lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(), showValid: qq.showValid, validDays: qq.validDays, showContact: qq.showContact !== false, payPlan: qq.payPlan, pay: payInfo(qq, r), loan: loanInfo(qq, r) },
   };
 }
 

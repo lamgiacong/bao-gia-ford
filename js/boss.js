@@ -40,7 +40,7 @@ export function bossBlocks(db, cars, opts) {
 
   // ---- đầu trang 1 ----
   const header = `<div class="hd"><img src="${esc(d.logo)}" alt=""><div class="co"><b>${esc(d.legalName)}</b>${d.branch ? `<b>${esc(d.branch)}</b>` : ''}${esc(d.address)}<br>${esc(d.website)} · Hotline ${esc(d.hotline)}</div></div>
-    <div class="top"><h1>${esc(t('pdfTitle').vi)}${t('pdfTitle').sub ? `<span class="tr">${esc(t('pdfTitle').sub)}</span>` : ''}<small>${esc(line)}</small></h1>
+    <div class="top"><h1>${esc(t('pdfTitle').vi)} <span class="ln">${esc(line.toUpperCase())}</span>${t('pdfTitle').sub ? `<span class="tr">${esc(t('pdfTitle').sub)}</span>` : ''}</h1>
       <table class="meta"><tr><td>${inline(t('quoteNo'))}</td><td>${esc(opts.number)}</td></tr>
       <tr><td>${inline(t('date'))}</td><td>${esc(d.place)}, ${dmy(opts.dateISO)}</td></tr>
       ${opts.showValid ? `<tr><td>${inline(t('validTo'))}</td><td>${validDate}</td></tr>` : ''}</table></div>

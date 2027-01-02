@@ -143,6 +143,10 @@ export function renderQuote(db, q, r, opts) {
     const v = tr('valid', L, { d: until });
     h += `<div class="foot">${ic('calendar')}<span>${esc(v.vi)}${v.sub ? '<br>' + esc(v.sub) : ''}</span></div>`;
   }
+  if (opts.showContact && (d.hotline || d.website)) {
+    const web = d.website ? (/^https?:\/\//.test(d.website) ? d.website : 'https://' + d.website) : '';
+    h += `<div class="pcontact">${d.hotline ? `<div>${ic('phone')}Hotline 24/7: <b>${esc(d.hotline)}</b></div>` : ''}${web ? `<div>${ic('globe')}Website: <b>${esc(web)}</b></div>` : ''}</div>`;
+  }
   const sl = tr('slogan', L);
   h += `<div class="slogan">${esc(sl.vi)}${sl.sub ? `<small>${esc(sl.sub)}</small>` : ''}</div>`;
   return h;
