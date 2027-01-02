@@ -37,7 +37,7 @@ function newQuote(versionId) {
     dealer: prev.dealer || 'bn',
     validDays: prev.validDays ?? 3,
     showValid: prev.showValid ?? true,
-    showContact: prev.showContact ?? true,
+    showContact: false,
     payPlan: false,
     loanOn: false,
     boss: false,
@@ -93,7 +93,7 @@ function applyPolicy(q) {
 
 function q() {
   if (!store.ui.quote || !findVersion(db(), store.ui.quote.versionId)) store.ui.quote = newQuote(db().versions[0].id);
-  if (store.ui.quote.showContact === undefined) store.ui.quote.showContact = true;
+  if (store.ui.quote.showContact === undefined) store.ui.quote.showContact = false;
   return store.ui.quote;
 }
 function save() {
@@ -450,7 +450,7 @@ function previewOpts(numberText) {
   const r = computeCurrent();
   return {
     r,
-    opts: { lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(), showValid: qq.showValid, validDays: qq.validDays, showContact: qq.showContact !== false, payPlan: qq.payPlan, pay: payInfo(qq, r), loan: loanInfo(qq, r) },
+    opts: { lang: qq.lang, dealer: d.dealers[qq.dealer], number: numberText, dateISO: todayISO(), showValid: qq.showValid, validDays: qq.validDays, showContact: !!qq.showContact, payPlan: qq.payPlan, pay: payInfo(qq, r), loan: loanInfo(qq, r) },
   };
 }
 
